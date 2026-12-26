@@ -32,6 +32,19 @@ object Insights {
         return out
     }
 
+    fun spending(allocations: List<Allocation>, txs: List<Transaction>, ranges: List<DateRange>, currency: String): List<BigDecimal> {
+        val byId = allocations.associateBy { it.id }
+        val totals = Array(ranges.size) { BigDecimal.ZERO }
+        for (t in txs) {
+            if (t.currency != currency || (t.type != TxType.EXPENSE && t.type != TxType.REFUND)) continue
+            if (t.allocationId != null && byId[t.allocationId]?.kind?.personalMoney != true) continue
+            val date = t.date
+            val signed = if (t.type == TxType.EXPENSE) t.amount else t.amount.negate()
+            for (i in ranges.indices) if (date in ranges[i]) totals[i] += signed
+        }
+        return totals.toList()
+    }
+
     fun topCategory(shares: List<CategoryShare>, currency: String): CategoryShare? =
         shares.filter { it.currency == currency }.maxByOrNull { it.total }
 

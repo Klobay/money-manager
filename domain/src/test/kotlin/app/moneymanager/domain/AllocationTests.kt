@@ -76,7 +76,7 @@ class AllocationTests {
 
     @Test fun keepRemainingCreatesNoTransactions() {
         val s = AllocationEngine.summarize(a, listOf(tx(TxType.EXPENSE, "4000", alloc = a.id)))
-        assertTrue(AllocationEngine.planCloseOut(a, s, CloseOutOption.KEEP_REMAINING, at("2026-10-10"), newId = ::nid).isEmpty())
+        assertTrue(AllocationEngine.planCloseOut(a, s, CloseOutOption.KEEP_HOLDING, at("2026-10-10"), newId = ::nid).isEmpty())
     }
 
     @Test fun editAndDeleteExpenseUpdateTotals() {

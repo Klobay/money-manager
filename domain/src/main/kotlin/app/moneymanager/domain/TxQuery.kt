@@ -54,13 +54,36 @@ object TxQuery {
             t.description, t.notes, t.personId?.let(l.people::get), t.categoryId?.let(l.categories::get), t.accountId?.let(l.accounts::get)
         ).joinToString(" ").lowercase()
 
-    fun groupByDay(txs: List<Transaction>, allocations: List<Allocation>, today: LocalDate): List<DaySummary> {
+    fun groupByDay(txs: List<Transaction>, allocations: List<Allocation>, received: List<Allocation> = allocations): List<DaySummary> {
         val byDay = txs.groupBy { it.date }
-        val allocByDay = allocations.groupBy { it.receivedAt.toLocalDate() }
-        return (byDay.keys + allocByDay.keys).sortedDescending().map { day ->
+        val receivedByDay = received.groupBy { it.receivedAt.toLocalDate() }
+        val byId = allocations.associateBy { it.id }
+        return (byDay.keys + receivedByDay.keys).sortedDescending().map { day ->
             val items = byDay[day].orEmpty().sortedWith(compareByDescending<Transaction> { it.dateTime }.thenBy { it.id })
-            val s = Ledger.summary(allocations, items, emptyList(), DateRange(day, day), today)
-            DaySummary(day, items, allocByDay[day].orEmpty(), s.income, s.personalExpenses, s.netCashFlow, s.entrustedSpent)
+            daySummary(day, items, receivedByDay[day].orEmpty(), byId)
         }
+    }
+
+    private fun daySummary(day: LocalDate, items: List<Transaction>, received: List<Allocation>, byId: Map<String, Allocation>): DaySummary {
+        val income = LinkedHashMap<String, BigDecimal>()
+        val expenses = LinkedHashMap<String, BigDecimal>()
+        val entrusted = LinkedHashMap<String, BigDecimal>()
+        for (a in received) if (a.kind.countsAsIncome) income.addTo(a.currency, a.originalAmount)
+        for (t in items) {
+            val a = t.allocationId?.let(byId::get)
+            when (t.type) {
+                TxType.INCOME -> if (t.allocationId == null) income.addTo(t.currency, t.amount)
+                TxType.ALLOCATION_FUNDING -> if (a?.kind?.countsAsIncome == true) income.addTo(t.currency, t.amount)
+                TxType.EXPENSE, TxType.REFUND -> {
+                    val signed = if (t.type == TxType.EXPENSE) t.amount else t.amount.negate()
+                    if (t.allocationId == null || a?.kind?.personalMoney == true) expenses.addTo(t.currency, signed)
+                    else if (a != null) entrusted.addTo(t.currency, signed)
+                }
+                else -> Unit
+            }
+        }
+        val net = LinkedHashMap<String, BigDecimal>()
+        (income.keys + expenses.keys).toSortedSet().forEach { c -> net[c] = (income[c] ?: BigDecimal.ZERO) - (expenses[c] ?: BigDecimal.ZERO) }
+        return DaySummary(day, items, received, income, expenses, net, entrusted)
     }
 }

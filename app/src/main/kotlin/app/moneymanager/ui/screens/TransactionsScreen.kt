@@ -39,7 +39,6 @@ import app.moneymanager.domain.TxQuery
 import app.moneymanager.domain.signedAmount
 import app.moneymanager.ui.HomeViewModel
 import app.moneymanager.ui.theme.positiveColor
-import java.time.LocalDate
 
 @Composable
 fun TransactionsScreen(vm: HomeViewModel) {
@@ -55,7 +54,7 @@ fun TransactionsScreen(vm: HomeViewModel) {
     val searchLookup = if (query.isBlank()) null else lookup
     val days = remember(txs, query, searchLookup, allocations) {
         val filtered = TxQuery.apply(txs, TxFilter(search = query), lookup)
-        TxQuery.groupByDay(filtered, if (query.isBlank()) allocations else emptyList(), LocalDate.now())
+        TxQuery.groupByDay(filtered, allocations, if (query.isBlank()) allocations else emptyList())
     }
 
     val listState = remember { androidx.compose.foundation.lazy.LazyListState() }

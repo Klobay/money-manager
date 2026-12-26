@@ -46,7 +46,7 @@ class QueryInsightTests {
     }
 
     @Test fun dailyGroupsHaveSeparateTotalsAndIncludeAllocationsReceived() {
-        val groups = TxQuery.groupByDay(txs, listOf(a), today)
+        val groups = TxQuery.groupByDay(txs, listOf(a))
         val oct4 = groups.first { it.date.toString() == "2026-10-04" }
         assertMoney("5000", oct4.income["DZD"]); assertMoney("300", oct4.personalExpenses["DZD"])
         assertMoney("4700", oct4.net["DZD"]); assertMoney("2500", oct4.entrustedSpent["DZD"]); assertMoney("40", oct4.personalExpenses["EUR"])

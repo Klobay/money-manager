@@ -27,9 +27,15 @@ sealed interface SpendCheck {
     data class WouldOverspend(val remainingBefore: BigDecimal, val shortfall: BigDecimal) : SpendCheck
 }
 
-enum class CloseOutOption { KEEP_REMAINING, RETURN_TO_OWNER, TRANSFER_TO_ALLOCATION }
+enum class CloseOutOption { KEEP_HOLDING, RETURN_TO_OWNER, KEEP_AS_MINE, TRANSFER_TO_ALLOCATION }
 
 object AllocationEngine {
+    fun summarizeAll(allocations: List<Allocation>, transactions: List<Transaction>): Map<String, AllocationSummary> {
+        val byAllocation = HashMap<String, MutableList<Transaction>>()
+        for (t in transactions) t.allocationId?.let { byAllocation.getOrPut(it) { ArrayList() }.add(t) }
+        return allocations.associate { it.id to summarize(it, byAllocation[it.id].orEmpty()) }
+    }
+
     fun summarize(allocation: Allocation, transactions: List<Transaction>): AllocationSummary {
         var funding = BigDecimal.ZERO
         var tin = BigDecimal.ZERO
@@ -68,7 +74,22 @@ object AllocationEngine {
         val left = summary.remaining
         if (left.signum() <= 0) return emptyList()
         return when (option) {
-            CloseOutOption.KEEP_REMAINING -> emptyList()
+            CloseOutOption.KEEP_HOLDING -> emptyList()
+            CloseOutOption.KEEP_AS_MINE -> {
+                val group = newId()
+                val handedOver = Transaction(
+                    newId(), TxType.ALLOCATION_RETURN, left, allocation.currency, now,
+                    "Kept by me", personId = allocation.personId, allocationId = allocation.id, groupId = group
+                )
+                if (allocation.kind.personalMoney) emptyList()
+                else listOf(
+                    handedOver,
+                    Transaction(
+                        newId(), TxType.INCOME, left, allocation.currency, now, allocation.title,
+                        categoryId = DefaultCatalog.DEFAULT_INCOME_CATEGORY, personId = allocation.personId, groupId = group
+                    )
+                )
+            }
             CloseOutOption.RETURN_TO_OWNER -> listOf(
                 Transaction(
                     newId(), TxType.ALLOCATION_RETURN, left, allocation.currency, now,

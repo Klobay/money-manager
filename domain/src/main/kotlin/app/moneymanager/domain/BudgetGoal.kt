@@ -114,10 +114,10 @@ object PersonEngine {
             val s = AllocationEngine.summarize(a, txs)
             received.addTo(a.currency, s.original + s.additionalFunding)
             spent.addTo(a.currency, s.spent)
-            if (a.status == AllocationStatus.ACTIVE) {
+            if (a.status == AllocationStatus.ACTIVE || (a.status == AllocationStatus.COMPLETED && s.remaining.signum() > 0)) {
                 remaining.addTo(a.currency, s.remaining)
-                active += a.id
             }
+            if (a.status == AllocationStatus.ACTIVE) active += a.id
         }
         val owed = LinkedHashMap<String, BigDecimal>()
         val iOwe = LinkedHashMap<String, BigDecimal>()

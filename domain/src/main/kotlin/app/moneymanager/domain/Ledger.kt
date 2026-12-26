@@ -28,7 +28,8 @@ object Ledger {
         txs: List<Transaction>,
         debts: List<Debt>,
         range: DateRange?,
-        today: LocalDate
+        today: LocalDate,
+        summaries: Map<String, AllocationSummary> = AllocationEngine.summarizeAll(allocations, txs)
     ): PersonalSummary {
         val byId = allocations.associateBy { it.id }
         val income = LinkedHashMap<String, BigDecimal>()
@@ -65,7 +66,7 @@ object Ledger {
 
         val available = LinkedHashMap<String, BigDecimal>()
         for (a in allocations) if (a.kind.personalMoney) {
-            available.addTo(a.currency, AllocationEngine.summarize(a, txs).remaining)
+            available.addTo(a.currency, summaries.getValue(a.id).remaining)
         }
         for (t in txs) {
             if (t.allocationId != null) continue
@@ -79,8 +80,9 @@ object Ledger {
         }
 
         val entrustedRemaining = LinkedHashMap<String, BigDecimal>()
-        for (a in allocations) if (!a.kind.personalMoney && a.status == AllocationStatus.ACTIVE) {
-            entrustedRemaining.addTo(a.currency, AllocationEngine.summarize(a, txs).remaining)
+        for (a in allocations) if (!a.kind.personalMoney && a.status != AllocationStatus.ARCHIVED) {
+            val left = summaries.getValue(a.id).remaining
+            if (a.status == AllocationStatus.ACTIVE || left.signum() > 0) entrustedRemaining.addTo(a.currency, left)
         }
 
         val owedToMe = LinkedHashMap<String, BigDecimal>()

@@ -10,9 +10,33 @@ object Money {
     val SUPPORTED = listOf("DZD", "EUR", "USD")
 
     fun parse(text: String): BigDecimal? {
-        val cleaned = text.trim().replace(" ", "").replace(",", "")
-        if (cleaned.isEmpty()) return null
-        return cleaned.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }?.setScale(2, RoundingMode.HALF_UP)
+        val plain = normalize(text) ?: return null
+        return plain.toBigDecimalOrNull()?.setScale(2, RoundingMode.HALF_UP)?.takeIf { it.signum() > 0 }
+    }
+
+    private val plainNumber = Regex("\\d+(\\.\\d*)?|\\.\\d+")
+    private val groupedByComma = Regex("[1-9]\\d{0,2},\\d{3}")
+
+    private fun normalize(text: String): String? {
+        val raw = buildString {
+            for (c in text) when {
+                c.isWhitespace() || c == '\u00A0' || c == '\u202F' || c == '\u066C' || c == '\'' -> Unit
+                c.isDigit() -> append(Character.digit(c, 10))
+                c == '\u066B' -> append('.')
+                else -> append(c)
+            }
+        }
+        val dots = raw.count { it == '.' }
+        val commas = raw.count { it == ',' }
+        val plain = when {
+            dots > 0 && commas > 0 ->
+                if (raw.lastIndexOf(',') > raw.lastIndexOf('.')) raw.replace(".", "").replace(',', '.') else raw.replace(",", "")
+            commas > 1 || groupedByComma.matches(raw) -> raw.replace(",", "")
+            commas == 1 -> raw.replace(',', '.')
+            dots > 1 -> raw.replace(".", "")
+            else -> raw
+        }
+        return plain.takeIf { plainNumber.matches(it) }
     }
 
     fun format(amount: BigDecimal, currency: String): String {

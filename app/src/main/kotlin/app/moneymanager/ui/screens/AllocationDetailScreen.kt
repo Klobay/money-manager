@@ -244,7 +244,7 @@ private fun CompleteDialog(s: AllocationSummary, a: Allocation, others: List<All
                         TextButton(onClick = { vm.complete(CloseOutOption.TRANSFER_TO_ALLOCATION, o.id); onClose(); onCompleted() }) { Text("Move to ${o.title}") }
                     }
                 }
-                TextButton(onClick = { vm.complete(CloseOutOption.KEEP_REMAINING, null); onClose(); onCompleted() }) { Text("Just mark completed") }
+                TextButton(onClick = { vm.complete(CloseOutOption.KEEP_HOLDING, null); onClose(); onCompleted() }) { Text("Just mark completed") }
             }
         },
         confirmButton = {},
