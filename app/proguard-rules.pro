@@ -1,0 +1,2 @@
+-keep class app.moneymanager.** { *; }
+-dontwarn kotlinx.coroutines.**
