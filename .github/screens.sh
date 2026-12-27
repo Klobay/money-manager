@@ -37,7 +37,9 @@ adb shell am force-stop $P
 open; snap 5
 sleep 7; snap 6
 adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 5; adb shell dumpsys gfxinfo $P | grep -E 'Total frames|50th|90th' > shots/frames.txt
-adb shell dumpsys jobscheduler $P | grep -cE 'JOB #' > shots/jobs.txt || true
+adb shell dumpsys jobscheduler | grep -E "JOB .*$P|JOB .*workmanager|Minimum latency|PERIODIC" | head -n 12 > shots/jobs.txt || true
+adb shell cmd appops get $P >/dev/null || true
+ID=$(adb shell dumpsys jobscheduler | grep -oE "JOB [^ ]*$P[^ ]*|JOB .*: [0-9a-f]+ .*$P.*" | head -n 1); echo "$ID" >> shots/jobs.txt
 adb logcat -d -s AndroidRuntime:E > shots/release-log.txt
 adb shell pidof $P
 ! grep -q "FATAL" shots/release-log.txt
