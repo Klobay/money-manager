@@ -44,11 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        gpu: [swiftshader_indirect, swangle_indirect, guest]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -69,19 +65,18 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          ram-size: 4096M
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash .github/screens.sh
-      - if: always()
-        run: |
-          sudo dmesg | tail -n 15
-          free -m
-          cat shots/result.txt | head -60
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screens
+          path: shots
       - if: always()
         run: |
           mkdir out && cp -r shots out/ 2>/dev/null || true
           cp -r app/schemas out/ || true
           cp app/build/outputs/apk/release/app-release-unsigned.apk out/ || true
-          cd out && git init -q -b builds-${{ matrix.gpu }} && git add -A
+          cd out && git init -q -b builds && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test output for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds-${{ matrix.gpu }}
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds

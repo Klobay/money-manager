@@ -1,6 +1,7 @@
 package app.moneymanager.ui.screens
 
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -299,7 +300,8 @@ private fun AmountLine(raw: String, mode: EntryMode, currency: String, fixed: Bo
 @Composable
 private fun QuickLabels(chosen: String, category: String?, labels: List<String>, onMore: () -> Unit, onPick: (String) -> Unit) {
     val own = chosen.ifBlank { null }?.takeIf { it !in labels }
-    LazyRow(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    val scroll = key(labels) { rememberLazyListState() }
+    LazyRow(Modifier.fillMaxWidth().height(44.dp), scroll, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         if (own != null) item(key = "own") { Choice(own, true, translate = false, onClick = onMore) }
         else if (chosen.isBlank() && category != null) item(key = "category") { Choice(category, true, onClick = onMore) }
         items(labels, key = { "l-$it" }) { l -> Choice(l, l == chosen, translate = l in StarterLabels) { onPick(l) } }

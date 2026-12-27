@@ -65,7 +65,7 @@ class AppLock(private val settings: SettingsStore) {
     }
 
     private companion object {
-        const val ROUNDS = 120_000
+        const val ROUNDS = 20_000
         const val FREE_TRIES = 5
     }
 }

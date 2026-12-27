@@ -76,7 +76,7 @@ private fun BalanceCard(vm: AppViewModel, prefs: Prefs, home: HomeState?) {
     fun CurrencyTotals.here() = this[currency] ?: BigDecimal.ZERO
     val income = home?.income?.here()
     val spent = home?.spent?.here()
-    GlowCard(colors.brand, false, currency, income, spent, Modifier.padding(top = 6.dp)) {
+    GlowCard(colors.brand, !covered, currency, income, spent, Modifier.padding(top = 6.dp)) {
         Text("My balance", style = Type.small.copy(fontWeight = Type.bodyMedium.fontWeight), color = muted, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 2.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             val shown = shortMoney(home?.available?.here() ?: BigDecimal.ZERO, currency)

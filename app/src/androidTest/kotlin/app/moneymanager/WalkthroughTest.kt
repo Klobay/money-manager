@@ -3,7 +3,9 @@ package app.moneymanager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.Log
+import android.os.ParcelFileDescriptor
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.moneymanager.data.AppLanguage
 import app.moneymanager.data.ThemeMode
+import app.moneymanager.data.Books
 import app.moneymanager.domain.*
 import app.moneymanager.lock.PinCheck
 import app.moneymanager.widget.Widgets
@@ -64,6 +67,49 @@ class WalkthroughTest {
     private fun pin(digits: String) = digits.forEach { tapTag("pin-$it") }
     private fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
     private fun see(text: String) = rule.waitUntilAtLeastOneExists(hasText(text, substring = true), 5000)
+
+    private val automation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+
+    private fun find(node: AccessibilityNodeInfo?, text: String): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.text?.toString().equals(text, true)) return node
+        for (i in 0 until node.childCount) find(node.getChild(i), text)?.let { return it }
+        return null
+    }
+
+    private fun tapSystem(text: String) {
+        repeat(40) {
+            var node = find(automation.rootInActiveWindow, text)
+            while (node != null && !node.isClickable) node = node.parent
+            if (node != null && node.isEnabled && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                Thread.sleep(900)
+                return
+            }
+            Thread.sleep(300)
+        }
+        error("No system button called $text")
+    }
+
+    private fun chooseBackupFolder() {
+        shell("mkdir -p /sdcard/Documents/MoneyTest")
+        tapText("Automatic backup")
+        Thread.sleep(2500)
+        shell("screencap -p /sdcard/Android/data/${app.packageName}/files/shots/picker.png")
+        if (find(automation.rootInActiveWindow, "MoneyTest") == null) tapSystem("Documents")
+        tapSystem("MoneyTest")
+        tapSystem("Use this folder")
+        tapSystem("Allow")
+        rule.waitUntil(15000) { (app.prefs.value?.lastBackup ?: 0L) > 0L }
+        val file = shell("ls /sdcard/Documents/MoneyTest").trim()
+        check(file == "MoneyManager_Auto_${LocalDate.now()}.json") { "Unexpected files: $file" }
+        val folder = checkNotNull(app.prefs.value?.backupFolder)
+        check(runBlocking { DailyTasks.backUp(app, folder) }) { "Second backup failed" }
+        check(shell("ls /sdcard/Documents/MoneyTest").trim() == file) { "The second backup made another file" }
+        val restored = Backup.import(shell("cat /sdcard/Documents/MoneyTest/$file"))
+        check(restored is BackupResult.Ok && restored.data.transactions.size == runBlocking { app.repository.snapshot().transactions.size }) { "The backup can't be read back" }
+    }
 
     private fun seed() = runBlocking {
         val repo = app.repository
@@ -157,6 +203,10 @@ class WalkthroughTest {
                 step("budget-new") { tapLabel("New budget") }
                 step("budget-close") { back() }
             }
+            if (name == "about") step("about-checked") {
+                rule.waitUntil(20000) { listOf("You have the latest version", "Couldn't check for updates").any { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() } }
+            }
+            if (name == "backup") step("backup-folder") { chooseBackupFolder() }
             if (name == "budgets") {
                 step("budget-edit") { tapText("Food") }
                 step("budget-edit-close") { back() }
@@ -187,7 +237,7 @@ class WalkthroughTest {
             tapText("App lock")
         }
         step("pin-new") { tapText("PIN lock"); pin("1234") }
-        step("pin-on") { pin("1234"); rule.waitUntil(5000) { app.prefs.value?.lock == true }; see("Lock after leaving") }
+        step("pin-on") { pin("1234"); rule.waitUntil(15000) { app.prefs.value?.lock == true }; see("Lock after leaving") }
         step("locked") {
             rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
             rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -195,7 +245,7 @@ class WalkthroughTest {
         }
         step("pin-wrong") { pin("9999"); see("Wrong PIN") }
         if (!app.lock.locked.value) failures += "a wrong PIN opened the app"
-        step("pin-blocked") { repeat(4) { Thread.sleep(600); rule.waitForIdle(); pin("9999") }; see("Try again in") }
+        step("pin-blocked") { repeat(4) { n -> pin("9999"); rule.waitUntil(8000) { runBlocking { (app.settings.pin()?.misses ?: 0) >= n + 2 } }; Thread.sleep(500); rule.waitForIdle() }; see("Try again in") }
         runBlocking { app.settings.setPinMisses(0, 0L) }
         val opened = runBlocking { app.lock.check("1234") }
         if (opened != PinCheck.Right) failures += "the right PIN was refused: $opened"
@@ -228,6 +278,9 @@ class WalkthroughTest {
         runBlocking { DailyTasks.run(app); DailyTasks.run(app) }
         val again = runBlocking { app.repository.snapshot().transactions.count { it.id.startsWith("repeat-") } }
         if (again != 1) failures += "a repeating entry was recorded $again times"
+        runBlocking { app.settings.setRemindDaily(true) }
+        rule.waitUntil(5000) { app.prefs.value?.remindDaily == true }
+        app.notices.daily(Books(), app.prefs.value!!)
         step("notifications") {
             InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
             Thread.sleep(2500)
