@@ -13,8 +13,9 @@ grep -q "^OK" result.txt
 
 adb uninstall $P.test
 adb uninstall $P
+keytool -genkeypair -keystore test.keystore -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname CN=test
 SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
-$SIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-release-unsigned.apk
+$SIGNER sign --ks test.keystore --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-release-unsigned.apk
 adb install release.apk
 adb logcat -c
 open() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6; }
