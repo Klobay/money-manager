@@ -32,7 +32,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (System.getenv("KEYSTORE_FILE") != null) "release" else "debug")
+            signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs.getByName("release") else null
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true

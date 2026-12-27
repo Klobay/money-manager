@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.core.view.WindowCompat
 import app.moneymanager.ui.i18n.Text
 import app.moneymanager.ui.theme.Smooth
 import app.moneymanager.ui.theme.Type

@@ -24,11 +24,24 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew :domain:test --console=plain
-      - run: ./gradlew :app:assembleRelease --console=plain
-      - run: cp app/build/outputs/apk/release/app-release.apk money-manager.apk
+      - run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          fi
+          ./gradlew :app:assembleRelease --console=plain
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - run: |
+          out=app/build/outputs/apk/release
+          if [ -f $out/app-release.apk ]; then cp $out/app-release.apk money-manager.apk; else cp $out/app-release-unsigned.apk money-manager-unsigned.apk; fi
       - run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Latest build" --notes "Built from the newest commit on main."
-          gh release upload latest money-manager.apk --clobber
+          gh release delete-asset latest money-manager.apk --yes || true
+          gh release upload latest money-manager*.apk --clobber
         env:
           GH_TOKEN: ${{ github.token }}
 
