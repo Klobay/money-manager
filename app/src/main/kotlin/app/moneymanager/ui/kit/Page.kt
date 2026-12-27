@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -99,6 +100,10 @@ fun Page(
             Modifier.fillMaxWidth().height(if (ownHeader) statusBar else statusBar + 52.dp)
                 .graphicsLayer { alpha = barAlpha.value }
                 .then(if (scrolled) Modifier.hazeEffect(haze, frost(palette)) else Modifier)
+        )
+        if (LocalBarInset.current == 0.dp) Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navigationBar + 20.dp)
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.4f to palette.background.copy(alpha = 0.92f), 1f to palette.background))
         )
         if (!ownHeader) Box(Modifier.fillMaxWidth().padding(top = statusBar).height(52.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             if (onBack != null) Row(

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import app.moneymanager.R
 import app.moneymanager.data.CategoryEntity
 import app.moneymanager.domain.Money
@@ -16,6 +17,11 @@ val LocalMoney = compositionLocalOf { MoneyDisplay("DZD", false) }
 
 private const val LTR = "\u200E"
 const val HIDDEN = "••••"
+
+fun TextStyle.fit(text: String, chars: Int): TextStyle {
+    val length = text.count { it != '\u200E' }
+    return if (length <= chars) this else copy(fontSize = fontSize * (chars.toFloat() / length))
+}
 
 @Composable
 @ReadOnlyComposable

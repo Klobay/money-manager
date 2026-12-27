@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,7 @@ fun App(app: MoneyManagerApp, coldStart: Boolean) {
         AppLanguage.ENGLISH -> false
     }
     var replay by rememberSaveable { mutableStateOf(false) }
+    val introduce = remember { coldStart && prefs.onboardingComplete }
     val welcome = !prefs.onboardingComplete || replay
     val activity = LocalActivity.current as? ComponentActivity
     LaunchedEffect(dark, welcome) {
@@ -80,7 +82,7 @@ fun App(app: MoneyManagerApp, coldStart: Boolean) {
             }
         } else MoneyManagerTheme(dark, prefs.accent) {
             OverlayHost { Navigation(vm, prefs) { replay = true } }
-            if (coldStart) LaunchLogo()
+            if (introduce) LaunchLogo()
         }
     }
 }
@@ -97,7 +99,7 @@ private fun LaunchLogo() {
         }
     }
     if (showing) Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - leave.value }.background(colors.background), contentAlignment = Alignment.Center
+        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - leave.value }.background(colors.background).pointerInput(Unit) {}, contentAlignment = Alignment.Center
     ) {
         AnimatedLogo(112.dp, Modifier.graphicsLayer { scaleX = 1f + 0.12f * leave.value; scaleY = scaleX }, quick = true) { drawn = true }
     }

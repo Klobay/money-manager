@@ -76,7 +76,7 @@ private fun BalanceCard(vm: AppViewModel, prefs: Prefs, home: HomeState?) {
         Text("My balance", style = Type.small.copy(fontWeight = Type.bodyMedium.fontWeight), color = muted, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 2.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             val shown = shortMoney(home?.available?.get(currency) ?: BigDecimal.ZERO, currency)
-            RollingText(shown.trimStart('\u200E'), if (shown.length > 11) Type.large else Type.hero, Color.White)
+            RollingText(shown.trimStart('\u200E'), Type.hero.fit(shown, 9), Color.White)
             Row(
                 Modifier.height(44.dp).tap(prefs.homeCurrencies.size > 1) {
                     val next = prefs.homeCurrencies[(prefs.homeCurrencies.indexOf(currency) + 1) % prefs.homeCurrencies.size]
@@ -134,11 +134,14 @@ fun modeFor(type: TxType): EntryMode = when (type) {
 
 val EditableTypes = setOf(TxType.INCOME, TxType.EXPENSE, TxType.ALLOCATION_FUNDING)
 
+private val MovedTypes = setOf(TxType.GOAL_CONTRIBUTION, TxType.GOAL_WITHDRAWAL, TxType.ALLOCATION_TRANSFER_IN, TxType.ALLOCATION_TRANSFER_OUT, TxType.TRANSFER)
+
 fun LazyListScope.transactionRows(prefix: String, items: List<Transaction>, books: Books?, showOwner: Boolean = true, offset: Int = 0, onEdit: (Transaction) -> Unit) {
     itemsIndexed(items, key = { _, t -> "$prefix-${t.id}" }, contentType = { _, _ -> "transaction" }) { i, t ->
         val category = t.categoryId?.let { books?.categoriesById?.get(it) }
         val allocation = t.allocationId?.let { books?.allocationsById?.get(it) }
         val out = t.type.isOutflowForDisplay
+        val moved = t.type in MovedTypes
         val plain = t.type == TxType.EXPENSE || t.type == TxType.INCOME
         val title = t.description.ifBlank { if (plain && category != null) category.name else typeLabel(t.type) }
         val owner = allocation?.takeIf { showOwner && !it.kind.personalMoney }?.personId?.let { books?.peopleById?.get(it)?.name }
@@ -149,8 +152,8 @@ fun LazyListScope.transactionRows(prefix: String, items: List<Transaction>, book
                 !plain && t.description.isNotBlank() -> typeLabel(t.type)
                 else -> null
             },
-            value = signedMoney(t.amount, out, t.currency), valueColor = if (out) colors.negative else colors.positive,
-            divider = i + offset > 0, translateTitle = t.description.isBlank(),
+            value = if (moved) shortMoney(t.amount, t.currency) else signedMoney(t.amount, out, t.currency), valueColor = if (moved) colors.ink else if (out) colors.negative else colors.positive,
+            divider = i + offset > 0, translateTitle = t.description.isBlank() || t.description in StarterLabels,
             leading = {
                 GlyphCircle(
                     if (category != null) categoryIcon(category.icon) else if (out) R.drawable.ic_arrow_up_outline else R.drawable.ic_arrow_down_outline,

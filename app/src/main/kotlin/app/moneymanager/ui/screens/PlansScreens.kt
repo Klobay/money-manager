@@ -164,7 +164,8 @@ private fun GoalSheet(vm: AppViewModel, id: String) {
         ) {
             Ring(view.progress.percent.toFloat() / 100f, hueFor(id), 172.dp, 16.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    RawText(fullMoney(view.progress.saved, goal.currency), style = Type.figure)
+                    val shown = fullMoney(view.progress.saved, goal.currency)
+                    RawText(shown, style = Type.figure.fit(shown, 10), maxLines = 1)
                     Text("of ${fullMoney(goal.target, goal.currency)}", style = Type.small, color = colors.dim)
                 }
             }
@@ -314,7 +315,7 @@ private fun CategorySheet(vm: AppViewModel, category: CategoryEntity?) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { GlyphCircle(categoryIcon(icon), parseColor(color), 72.dp) }
         FormGroup { FieldRow("Name", name, { name = it }) }
         if (category == null) Segmented(listOf("Expense", "Income"), if (kind == "EXPENSE") 0 else 1) { kind = if (it == 0) "EXPENSE" else "INCOME" }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(colorChoices) { c -> Box(Modifier.tap { color = c }) { GlyphCircle(if (c == color) R.drawable.ic_checkmark_outline else R.drawable.ic_splash_empty, parseColor(c), 44.dp) } } }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items((listOf(category?.colorHex) + colorChoices).filterNotNull().distinct()) { c -> Box(Modifier.tap { color = c }) { GlyphCircle(if (c == color) R.drawable.ic_checkmark_outline else R.drawable.ic_splash_empty, parseColor(c), 44.dp) } } }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(iconChoices) { n -> Box(Modifier.tap { icon = n }) { GlyphCircle(categoryIcon(n), if (n == icon) parseColor(color) else Color(0xFF7C7C84), 44.dp) } } }
         if (category != null) FormGroup {
             if (!category.archived) {

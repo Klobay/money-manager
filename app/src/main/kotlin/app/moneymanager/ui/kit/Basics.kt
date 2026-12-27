@@ -68,8 +68,8 @@ fun Glyph(@DrawableRes id: Int, color: Color, modifier: Modifier = Modifier, siz
 }
 
 @Composable
-fun GlyphButton(@DrawableRes id: Int, label: String, modifier: Modifier = Modifier, color: Color = colors.accent, size: Dp = 26.dp, onClick: () -> Unit) {
-    Box(modifier.size(44.dp).tap(onClick = onClick), contentAlignment = Alignment.Center) { Glyph(id, color, size = size, label = label) }
+fun GlyphButton(@DrawableRes id: Int, label: String, modifier: Modifier = Modifier, color: Color = colors.accent, size: Dp = 26.dp, mirror: Boolean = false, onClick: () -> Unit) {
+    Box(modifier.size(44.dp).tap(onClick = onClick), contentAlignment = Alignment.Center) { Glyph(id, color, size = size, mirror = mirror, label = label) }
 }
 
 @Composable

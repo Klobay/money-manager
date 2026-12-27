@@ -2,6 +2,7 @@ package app.moneymanager.ui.kit
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -94,6 +95,13 @@ val LocalOverlays = staticCompositionLocalOf<Overlays> { error("No overlays") }
 fun OverlayHost(content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val overlays = remember { Overlays(scope) }
+    val activity = LocalActivity.current
+    val dark = colors.dark
+    val covered = overlays.sheet != null
+    LaunchedEffect(covered, dark) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark && !covered
+    }
     CompositionLocalProvider(LocalOverlays provides overlays) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Box(
@@ -139,7 +147,7 @@ private fun SheetLayer(overlays: Overlays) {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().widthIn(max = 560.dp)
                 .graphicsLayer { translationY = (1f - overlays.progress.value) * overlays.sheetHeight }
                 .onSizeChanged { overlays.sheetHeight = it.height.coerceAtLeast(1) }
-                .clip(shape).background(colors.sheet.copy(alpha = if (colors.dark) 0.86f else 0.97f))
+                .clip(shape).background(colors.sheet.copy(alpha = if (colors.dark) 0.93f else 0.98f))
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
                 .heightIn(max = maxHeight).navigationBarsPadding().imePadding()
         ) {

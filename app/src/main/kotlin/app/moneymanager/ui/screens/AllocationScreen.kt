@@ -67,8 +67,12 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
     ) {
         item(key = "from") {
             Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (person != null) Text("From $person", color = colors.dim)
+                if (person != null) {
+                    Text("From $person", color = colors.dim)
+                    RawText("·", color = colors.dim)
+                }
                 Text(dayLabel(allocation.receivedAt.toLocalDate()), color = colors.dim, translate = false)
+                if (allocation.status != AllocationStatus.ACTIVE) RawText("·", color = colors.dim)
                 if (allocation.status != AllocationStatus.ACTIVE) Text(if (archived) "Archived" else "Completed", color = colors.accent)
             }
         }
@@ -78,7 +82,7 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
                 Ring(fraction, if (left.signum() < 0) colors.negative else hue, 230.dp, 22.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val shown = fullMoney(left, allocation.currency)
-                        RollingText(shown.trimStart('\u200E'), if (shown.length > 13) Type.figure else Type.ring, if (left.signum() < 0) colors.negative else colors.ink)
+                        RollingText(shown.trimStart('\u200E'), Type.ring.fit(shown, 11), if (left.signum() < 0) colors.negative else colors.ink)
                         Text("left of ${fullMoney(total, allocation.currency)}", style = Type.small, color = colors.dim)
                     }
                 }

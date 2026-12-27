@@ -181,7 +181,7 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
             AmountLine(raw, mode, shownCurrency, fixed = source != null || edit != null) {
                 currency = Money.SUPPORTED[(Money.SUPPORTED.indexOf(currency) + 1) % Money.SUPPORTED.size]
             }
-            Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.TopCenter) {
                 if (left != null) Text(
                     if (over) "${Money.format(left.abs(), shownCurrency)} over" else "${Money.format(left, shownCurrency)} left",
                     style = Type.small, color = if (over) colors.negative else colors.dim

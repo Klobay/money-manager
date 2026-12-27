@@ -18,13 +18,16 @@ import app.moneymanager.domain.export.ReportBuilder
 import app.moneymanager.domain.export.ReportRequest
 import app.moneymanager.domain.export.ReportSection
 import app.moneymanager.ui.AppViewModel
+import app.moneymanager.ui.i18n.LocalArabic
 import app.moneymanager.ui.i18n.Text
+import app.moneymanager.ui.i18n.appLocale
 import app.moneymanager.ui.kit.*
 import app.moneymanager.ui.theme.Type
 import app.moneymanager.ui.theme.colors
 import java.io.OutputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,10 +79,16 @@ fun ExportScreen(vm: AppViewModel, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Segmented(listOf("Day", "Month", "Year", "All"), kinds.indexOf(kind)) { kind = kinds[it] }
                 if (range != null) Group {
+                    val locale = appLocale(LocalArabic.current)
+                    val label = when (kind) {
+                        PeriodKind.DAY -> dayLabel(anchor)
+                        PeriodKind.YEAR -> anchor.year.toString()
+                        else -> anchor.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+                    }
                     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlyphButton(R.drawable.ic_chevron_back_outline, "Previous", size = 22.dp) { anchor = Periods.shift(kind, anchor, -1) }
-                        RawText(if (range.start == range.end) range.start.toString() else "${range.start} – ${range.end}", style = Type.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                        GlyphButton(R.drawable.ic_chevron_forward_outline, "Next", size = 22.dp) { anchor = Periods.shift(kind, anchor, 1) }
+                        GlyphButton(R.drawable.ic_chevron_back_outline, "Previous", size = 22.dp, mirror = true) { anchor = Periods.shift(kind, anchor, -1) }
+                        RawText(label, style = Type.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        GlyphButton(R.drawable.ic_chevron_forward_outline, "Next", size = 22.dp, mirror = true) { anchor = Periods.shift(kind, anchor, 1) }
                     }
                 }
                 Segmented(listOf("All") + Money.SUPPORTED, currency?.let { Money.SUPPORTED.indexOf(it) + 1 } ?: 0) { currency = if (it == 0) null else Money.SUPPORTED[it - 1] }
