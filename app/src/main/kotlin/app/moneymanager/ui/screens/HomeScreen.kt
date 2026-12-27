@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneymanager.R
+import app.moneymanager.domain.CurrencyTotals
 import app.moneymanager.data.Books
 import app.moneymanager.data.Prefs
 import app.moneymanager.domain.AllocationStatus

@@ -42,6 +42,8 @@ jobs:
 
   screens:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -67,3 +69,10 @@ jobs:
         with:
           name: screens
           path: shots
+      - if: always()
+        run: |
+          mkdir out && cp -r shots out/ 2>/dev/null || true
+          cp app/build/outputs/apk/release/app-release-unsigned.apk out/ || true
+          cd out && git init -q -b builds && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test output for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds

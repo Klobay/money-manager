@@ -7,9 +7,8 @@ adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee
 mkdir -p shots
 adb pull /sdcard/Android/data/$P/files/shots/. shots/ || true
 adb logcat -d -s Walkthrough AndroidRuntime | tail -n 200 > shots/log.txt || true
-for f in shots/*.png; do convert "$f" -resize 540x "${f%.png}.jpg" && rm "$f"; done || true
-ls -la shots
-grep -q "^OK" result.txt
+cp result.txt shots/result.txt
+OK=$(grep -c "^OK" result.txt || true)
 
 adb uninstall $P.test
 adb uninstall $P
@@ -37,3 +36,7 @@ adb shell dumpsys jobscheduler $P | grep -cE 'JOB #' > shots/jobs.txt || true
 adb logcat -d -s AndroidRuntime:E > shots/release-log.txt
 adb shell pidof $P
 ! grep -q "FATAL" shots/release-log.txt
+
+which mogrify || sudo apt-get install -y imagemagick >/dev/null
+mogrify -format jpg -resize 540x -quality 88 shots/*.png && rm shots/*.png
+[ "$OK" = 1 ]
