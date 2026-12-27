@@ -10,7 +10,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.moneymanager"
+        applicationId = "com.merqace.moneymanager"
         minSdk = 26
         targetSdk = 35
         versionCode = 30
