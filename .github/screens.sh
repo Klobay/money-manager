@@ -5,7 +5,7 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 mkdir -p shots
 (adb logcat -s Walkthrough:I AndroidRuntime:E DEBUG:F libc:F > shots/live.txt) &
-timeout 420 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
+timeout 420 adb shell am instrument -w -e notClass app.moneymanager.ShotsTest $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
 mkdir -p shots
 timeout 60 adb pull /sdcard/Android/data/$P/files/shots/. shots/ || true
 timeout 60 adb exec-out screencap -p > shots/zz-last.png || true

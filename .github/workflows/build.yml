@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: [docs/**, '*.md', LICENSE, .github/workflows/shots.yml, .github/shots.sh, app/src/androidTest/kotlin/app/moneymanager/ShotsTest.kt]
   workflow_dispatch:
 
 concurrency:
