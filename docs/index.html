@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" data-a="green">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Money Manager</title>
+<meta name="description" content="A free Android app that keeps your own money apart from money you hold for other people. Works offline, open source.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Money Manager for Android">
+<meta property="og:description" content="Know what’s yours. Know what you’re holding for others.">
+<meta property="og:image" content="https://klobay.github.io/money-manager/cover.png">
+<meta property="og:url" content="https://klobay.github.io/money-manager/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--acc:#30d158;--on:#00230b;--c0:#0b5e2f;--c1:#17834a;--c2:#0a4a4a;--dim:#a1a1a8;--card:#1c1c1e;--fill:#2c2c2e;--red:#ff6961;--green:#30d158;--e:cubic-bezier(.32,.72,0,1);color-scheme:dark}
+html[data-a=green]{--acc:#30d158;--on:#00230b;--c0:#0b5e2f;--c1:#17834a;--c2:#0a4a4a}
+html[data-a=teal]{--acc:#40c8e0;--on:#00242b;--c0:#0b5a69;--c1:#16808f;--c2:#123f6b}
+html[data-a=blue]{--acc:#4c9bff;--on:#001b3d;--c0:#123f9c;--c1:#1f66d6;--c2:#2a2f86}
+html[data-a=purple]{--acc:#c57cff;--on:#24003d;--c0:#56249a;--c1:#8140c9;--c2:#2c2a80}
+html[data-a=rose]{--acc:#ff6482;--on:#3d000e;--c0:#94193d;--c1:#c93257;--c2:#5c1c6e}
+html[data-a=orange]{--acc:#ff9f0a;--on:#2e1b00;--c0:#95450a;--c1:#bd6410;--c2:#7a1f2c}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth;scroll-padding-top:84px;background:#000;-webkit-text-size-adjust:100%}
+body{font:400 18px/1.5 Inter,system-ui,sans-serif;color:#fff;background:#000;letter-spacing:-.012em;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;letter-spacing:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}ul,ol,dl{list-style:none;padding:0}
+.w{width:min(1120px,100% - 48px);margin-inline:auto}
+h1,h2{font-weight:700;letter-spacing:-.045em;text-wrap:balance}h1{font-size:clamp(37px,7vw,92px);line-height:1}h2{font-size:clamp(36px,5vw,64px);line-height:1.04}
+.p{color:var(--dim);font-size:clamp(18px,1.7vw,21px);max-width:34em;text-wrap:pretty}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:27px;font-weight:600;font-size:17px;white-space:nowrap;transition:transform .3s var(--e),background .4s}.b:active{transform:scale(.97)}
+.b1{background:var(--acc);color:var(--on)}.b2{background:var(--fill)}@media(hover:hover){.b1:hover{background:color-mix(in srgb,var(--acc) 86%,#fff)}.b2:hover{background:#3a3a3d}}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+header{position:sticky;top:0;z-index:9;background:rgb(0 0 0/.42);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5)}
+header .w{display:flex;align-items:center;height:64px;gap:8px}header .n{display:flex;align-items:center;gap:11px;font-weight:600;margin-right:auto;min-height:44px}header .logo{width:27px}
+header a.t{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;font-size:16px}header .b{min-height:40px;padding:0 18px;font-size:15px}
+.logo{display:block;overflow:visible}
+.wash{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}.wash i{position:absolute;border-radius:50%;background:radial-gradient(closest-side,var(--q),transparent);transition:opacity .5s}
+#top{position:relative;isolation:isolate;text-align:center;padding-top:clamp(30px,5vh,60px);margin-top:-64px;padding-top:calc(64px + clamp(34px,5.5vh,64px))}
+#top .wash i:nth-child(1){--q:color-mix(in srgb,var(--c1) 52%,transparent);width:1100px;height:900px;left:50%;margin-left:-250px;top:-380px;animation:d1 17s ease-in-out infinite alternate}#top .wash i:nth-child(2){--q:color-mix(in srgb,var(--c2) 70%,transparent);width:1000px;height:900px;left:50%;margin-left:-900px;top:-120px;animation:d2 23s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(-220px,90px)}}@keyframes d2{to{transform:translate(200px,60px)}}
+#top>.w>.logo{width:clamp(68px,7vw,92px);margin:0 auto 30px}#top .p{margin:22px auto 30px}#top .cta{justify-content:center}
+.l1,.l2{stroke-dasharray:100 200}#top .w>.logo .l1{animation:dr 1.15s var(--e) both .1s}#top .w>.logo .l2{animation:dr .5s var(--e) both 1s,po .5s var(--e) both 1s}@keyframes dr{from{stroke-dashoffset:100.5}}@keyframes po{from{opacity:0}}
+.meta{color:var(--dim);font-size:15px;margin-top:18px}
+.ph{width:min(100%,var(--s,320px));aspect-ratio:810/1800;border-radius:calc(var(--s,320px)*.145);overflow:hidden;background:#000;outline:calc(var(--s,320px)*.03) solid #0d0d0e;box-shadow:0 0 0 calc(var(--s,320px)*.036) #37373b;flex:none}.ph img{width:100%;height:100%;object-fit:cover}
+.trio{display:flex;justify-content:center;align-items:flex-start;gap:clamp(24px,5vw,72px);margin-top:clamp(52px,7vh,80px)}.trio .ph{--s:320px}.trio .side{--s:264px;margin-top:104px}.trio .side img{opacity:.72}
+section{padding-block:clamp(76px,10vw,144px)}#top{padding-bottom:0}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,7vw,104px);align-items:center}.sp h2+.p,.ce h2+.p{margin-top:20px}
+.ce{text-align:center}.ce .p{margin-inline:auto}
+#try ul{margin-top:32px;background:var(--card);border-radius:26px;overflow:hidden}#try li+li{border-top:1px solid #323236;margin-left:18px}#try li button{display:flex;width:100%;align-items:center;gap:14px;min-height:62px;padding:0 18px 0 0;text-align:left}#try li:first-child button{padding-left:18px}
+#try li b{margin-left:auto;font-weight:600;color:var(--red);font-variant-numeric:tabular-nums}.tk{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px #55555b;display:grid;place-items:center;flex:none;transition:.25s var(--e)}.tk svg{width:15px;opacity:0;transform:scale(.4);transition:.3s var(--e)}[aria-pressed=true] .tk{background:var(--acc);box-shadow:none;color:var(--on)}[aria-pressed=true] .tk svg{opacity:1;transform:none}
+#try li button:active{background:var(--fill)}
+.pan{display:grid;gap:14px}.rg{position:relative;display:grid;place-items:center;aspect-ratio:1;max-width:400px;width:100%;margin-inline:auto;text-align:center}.rg svg{position:absolute;inset:0;transform:rotate(-90deg);overflow:visible}.rg circle{fill:none;stroke-width:17}.rg .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .8s var(--e),stroke .4s}.rg .bg{stroke:color-mix(in srgb,var(--acc) 26%,#000)}
+.rg strong{display:block;font-size:clamp(34px,4vw,48px);letter-spacing:-.045em;line-height:1.1;font-variant-numeric:tabular-nums}.rg span{color:var(--dim);font-size:16px}
+.bal{background:radial-gradient(75% 130% at 88% 0,var(--c1),transparent),radial-gradient(70% 120% at 0 100%,var(--c2),transparent),color-mix(in srgb,var(--c0) 82%,#000);border-radius:28px;padding:18px 22px 20px;display:flex;align-items:end;justify-content:space-between;gap:12px;margin-top:18px}.bal small{display:block;font-size:15px;opacity:.86}.bal strong{font-size:clamp(26px,3vw,34px);letter-spacing:-.045em;line-height:1.15}.bal span{font-size:15px;opacity:.9;padding-bottom:4px}
+#add{padding-top:0}#add .ph{--s:360px;justify-self:center}#add .sp{grid-template-columns:.9fr 1.1fr}
+#more .sp{grid-template-columns:1.1fr .9fr}#more .ph{--s:330px;justify-self:center}#tabs{margin-top:34px;display:grid;gap:4px}#tabs button{text-align:left;padding:17px 22px;border-radius:24px;transition:background .35s}#tabs b{display:block;font-size:23px;font-weight:600;letter-spacing:-.03em;color:var(--dim);transition:color .3s}#tabs span{display:grid;grid-template-rows:0fr;color:var(--dim);transition:grid-template-rows .45s var(--e)}#tabs span i{font-style:normal;overflow:hidden}#tabs [aria-pressed=true]{background:var(--card)}#tabs [aria-pressed=true] b{color:#fff}#tabs [aria-pressed=true] span{grid-template-rows:1fr}@media(hover:hover){#tabs button:hover b{color:#fff}}
+.sw{transition:opacity .16s}.sw.o{opacity:0}
+#wid .wall{margin-top:52px;border-radius:44px;padding:clamp(28px,6vw,84px);background:radial-gradient(60% 90% at 78% 8%,#3e6b78,transparent),radial-gradient(70% 90% at 8% 96%,#6d4a3c,transparent),#23343f;display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,2.6vw,32px);align-items:center}#wid .wall div{display:grid;gap:clamp(18px,2.6vw,32px)}#wid .meta{text-align:center;margin-top:24px}
+#col .p{margin-bottom:30px}.dots{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}.dots button{width:50px;height:50px;border-radius:50%;padding:0;display:grid;place-items:center}.dots button::before{content:"";width:44px;height:44px;border-radius:50%;background:var(--d);transition:transform .35s var(--e)}.dots [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--d)}.dots [aria-pressed=true]::before{transform:scale(.74)}
+.seg{display:inline-flex;background:var(--fill);border-radius:24px;padding:4px;margin:20px 0 48px}.seg button{min-height:44px;padding:0 20px;border-radius:21px;font-size:16px}.seg [aria-pressed=true]{background:#636369;font-weight:600}
+#col .ph{--s:340px;margin-inline:auto}
+#own .sp{grid-template-columns:1.15fr .85fr;align-items:center}#own .ph{--s:320px;justify-self:center}#own dl{margin-top:36px;display:grid;gap:24px}#own dt{font-weight:600;font-size:21px;letter-spacing:-.028em}#own dd{margin:3px 0 0;color:var(--dim);max-width:33em}
+#get{position:relative;isolation:isolate}#get .wash i{--q:color-mix(in srgb,var(--c1) 40%,transparent);width:1300px;height:900px;left:50%;top:50%;margin:-450px 0 0 -650px}
+#get .cta{justify-content:center;margin-top:32px}#get ol{display:grid;gap:14px;text-align:left;width:fit-content;margin:44px auto 0;max-width:34em;counter-reset:s}#get li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:14px}#get li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-weight:600;font-size:16px}#get li span{padding-top:3px}
+details{margin:36px auto 0;max-width:600px;text-align:left;background:rgb(28 28 30/.8);border-radius:22px}summary{cursor:pointer;min-height:54px;display:flex;align-items:center;padding:0 20px;font-weight:500;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:9px;height:9px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);margin-left:auto;transition:transform .3s}details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}details div{padding:0 20px 20px;color:var(--dim);font-size:16px}
+code{font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0;color:#fff;overflow-wrap:anywhere}
+.cp{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:22px;padding:10px 10px 10px 20px;margin-top:30px}.cp code{flex:1;min-width:0}.cp button,details button{background:var(--fill);border-radius:18px;min-height:44px;padding:0 18px;font-size:15px;font-weight:600;flex:none;color:#fff}details button{margin-top:12px}
+#src .sp{align-items:center;grid-template-columns:.85fr 1.15fr}#src .cta{margin-top:22px}
+footer{border-top:1px solid #232326;padding:34px 0 48px;color:var(--dim);font-size:15px}footer .w{display:flex;flex-wrap:wrap;gap:10px 28px}footer a{color:#fff;display:inline-flex;min-height:28px}footer span:first-child{margin-right:auto}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.rise{animation:ri linear both;animation-timeline:view();animation-range:entry 0% entry 55%}@keyframes ri{from{transform:translateY(70px)}}}}
+@media(max-width:860px){.w{width:calc(100% - 40px)}.sp,#add .sp,#more .sp,#own .sp,#src .sp{grid-template-columns:1fr}.trio .side{display:none}.trio .ph{--s:300px}#add .ph{order:2;--s:300px}#more .ph,#own .ph{--s:290px}#tabs{grid-template-columns:repeat(2,1fr);gap:8px}#tabs button{background:var(--card);padding:13px 16px;border-radius:18px}#tabs b{font-size:18px}#tabs span{display:none}#tabs [aria-pressed=true]{background:var(--acc)}#tabs [aria-pressed=true] b{color:var(--on)}#cap{display:block!important}.dots{gap:8px}#src .sp{gap:28px}#wid .wall{grid-template-columns:1fr;border-radius:34px;margin-top:38px}header a.t span{display:none}header a.t{padding:0 12px}#col .ph{--s:300px}.bal span{font-size:14px}.cp{flex-wrap:wrap;padding:16px}.cp code{flex-basis:100%;font-size:14px}}
+@media(max-width:400px){#top .cta .b{width:100%}header .n span{font-size:16px}header .b{padding:0 15px}}
+#cap{display:none;margin-top:18px;color:var(--dim)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="w"><a class="n" href="#top"><svg class="logo " viewBox="35 35 186 186" fill="none" stroke-width="36" stroke-linecap="round" aria-hidden="true"><path class="l1" pathLength="100" d="M120.16 53.41A75 75 0 1 0 202.59 135.84" stroke="currentColor"/><path class="l2" pathLength="100" d="M166.63 63.71A75 75 0 0 1 192.29 89.37" stroke="var(--acc)"/></svg><span>Money Manager</span></a><a class="t" href="https://github.com/Klobay/money-manager" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a><a class="b b1" href="#get">Download</a></div></header>
+<main>
+<section id="top"><div class="wash" aria-hidden="true"><i></i><i></i></div><div class="w">
+<svg class="logo " viewBox="35 35 186 186" fill="none" stroke-width="36" stroke-linecap="round" aria-hidden="true"><path class="l1" pathLength="100" d="M120.16 53.41A75 75 0 1 0 202.59 135.84" stroke="currentColor"/><path class="l2" pathLength="100" d="M166.63 63.71A75 75 0 0 1 192.29 89.37" stroke="var(--acc)"/></svg>
+<h1>Know what’s yours.<br>Know what you’re holding.</h1>
+<p class="p">A free Android app that keeps your own money apart from the money people hand you.</p>
+<div class="cta"><a class="b b1" href="https://github.com/Klobay/money-manager/raw/main/docs/download/MoneyManager.apk">Download the app</a><a class="b b2" href="https://github.com/Klobay/money-manager" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>View on GitHub</a></div>
+<p class="meta">Android 8.0 or newer · 1.9 MB</p>
+<div class="trio"><div class="ph side"><img src="shots/held.webp" width="810" height="1800" alt="Yacine gave 6,000 DZD for groceries and 5,050 DZD is left" decoding="async"></div><div class="ph "><img src="shots/home.webp" width="810" height="1800" alt="Home screen: a balance of 268,797 DZD, with money held for Yacine and Mama listed separately" decoding="async"></div><div class="ph side"><img src="shots/reports.webp" width="810" height="1800" alt="Reports screen with six months of spending" decoding="async"></div></div>
+</div></section>
+<section id="try"><div class="w sp"><div>
+<h2>Their money never mixes with yours.</h2>
+<p class="p">Say your brother Yacine gives you 6,000 DZD for groceries. Tap what you buy.</p>
+<ul><li><button type="button" data-v="950" aria-pressed="true"><span class="tk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>Olives<b>−950</b></button></li><li><button type="button" data-v="120" aria-pressed="false"><span class="tk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>Bread<b>−120</b></button></li><li><button type="button" data-v="780" aria-pressed="false"><span class="tk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>Cleaning products<b>−780</b></button></li><li><button type="button" data-v="2600" aria-pressed="false"><span class="tk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg></span>Meat<b>−2,600</b></button></li></ul>
+</div><div class="pan">
+<div class="rg"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="bg" cx="100" cy="100" r="88"/><circle class="fg" id="arc" cx="100" cy="100" r="88" pathLength="100" stroke-dasharray="100 200" stroke-dashoffset="15.83"/></svg><div role="status"><strong id="left">5,050 DZD</strong><span id="say">left to give back</span></div></div>
+<div class="bal"><div><small>My balance</small><strong>268,797 DZD</strong></div><span>Doesn’t change</span></div>
+</div></div></section>
+<section id="add"><div class="w sp"><div class="ph rise"><img src="shots/expense.webp" width="810" height="1800" alt="Expense sheet with minus 950 DZD typed and labels for coffee, bus, groceries and internet" loading="lazy" decoding="async"></div><div>
+<h2>Amount, label, save.</h2>
+<p class="p">Tap + and type the number. The labels you use most are already there, so adding a coffee doesn’t need any typing.</p>
+</div></div></section>
+<section id="more"><div class="w sp"><div>
+<h2>Debts, reports, goals, bills.</h2>
+<div id="tabs" role="group" aria-label="Choose a screen"><button type="button" data-n="debts" data-t="Debts screen: 12,000 DZD owed to Yacine and 5,000 DZD owed by Walid" aria-pressed="true"><b>Debts</b><span><i>Who owes you, who you owe, and when it’s due. The app reminds you the day before.</i></span></button><button type="button" data-n="reports" data-t="Reports screen: 14,860 DZD spent in December, 15 percent less than before" aria-pressed="false"><b>Reports</b><span><i>Weeks, months or years, with the categories that took the most.</i></span></button><button type="button" data-n="goal" data-t="Goal screen: 45,000 of 120,000 DZD saved for a laptop" aria-pressed="false"><b>Goals</b><span><i>Set money aside for something. It leaves your balance but isn’t counted as spent.</i></span></button><button type="button" data-n="repeating" data-t="Repeating entries: salary, internet and gym, every month" aria-pressed="false"><b>Repeating</b><span><i>Salary, internet, gym. Add them once and the app records them on the right day.</i></span></button></div>
+<p id="cap" aria-live="polite">Who owes you, who you owe, and when it’s due. The app reminds you the day before.</p>
+</div><div class="ph rise"><img id="scr" src="shots/debts.webp" width="810" height="1800" alt="Debts screen: 12,000 DZD owed to Yacine and 5,000 DZD owed by Walid" loading="lazy" decoding="async"></div></div></section>
+<section id="wid"><div class="w"><div class="ce"><h2>Check it from your home screen.</h2><p class="p">Three widgets: your balance, quick add, and what you hold for others.</p></div>
+<div class="wall"><img src="shots/widget-balance.webp" width="787" height="393" loading="lazy" alt="Balance widget with income, spent and an add button"><div><img src="shots/widget-add.webp" width="787" height="199" loading="lazy" alt="Quick add widget: expense, income, received"><img src="shots/widget-held.webp" width="787" height="367" loading="lazy" alt="Held for others widget: Yacine 5,050 DZD, Mama 2,300 DZD"></div></div>
+<p class="meta">With the app lock on, widgets hide amounts unless you allow them.</p></div></section>
+<section id="col"><div class="w ce"><h2>Pick your color.</h2><p class="p">The app, its icon and the widgets follow. So does this page.</p>
+<div class="dots" role="group" aria-label="Color"><button type="button" data-a="green" data-s="home" style="--d:#30d158" aria-label="Green" aria-pressed="true"></button><button type="button" data-a="teal" data-s="home-teal" style="--d:#40c8e0" aria-label="Teal" aria-pressed="false"></button><button type="button" data-a="blue" data-s="home-blue" style="--d:#4c9bff" aria-label="Blue" aria-pressed="false"></button><button type="button" data-a="purple" data-s="home-purple" style="--d:#c57cff" aria-label="Purple" aria-pressed="false"></button><button type="button" data-a="rose" data-s="home-rose" style="--d:#ff6482" aria-label="Rose" aria-pressed="false"></button><button type="button" data-a="orange" data-s="home-orange" style="--d:#ff9f0a" aria-label="Orange" aria-pressed="false"></button></div>
+<div class="seg" role="group" aria-label="Version of the screen"><button type="button" data-m="" aria-pressed="true">Dark</button><button type="button" data-m="home-light" aria-pressed="false">Light</button><button type="button" data-m="home-arabic" aria-pressed="false" lang="ar">العربية</button></div>
+<div class="ph "><img id="look" src="shots/home.webp" width="810" height="1800" alt="Home screen in the chosen color" loading="lazy" decoding="async"></div></div></section>
+<section id="own"><div class="w sp"><div>
+<h2>Your records stay on your phone.</h2>
+<dl><div><dt>No account</dt><dd>Install it and start. There is nothing to sign up for.</dd></div>
+<div><dt>Works offline</dt><dd>The app goes online in one place only: the About page checks GitHub for a new version. Nothing about you is sent.</dd></div>
+<div><dt>PIN or fingerprint</dt><dd>Lock it right away, after a minute, or after five.</dd></div>
+<div><dt>Backups you control</dt><dd>A daily copy in a folder you choose, or one file you export yourself. Backups aren’t encrypted, so keep them somewhere private.</dd></div>
+<div><dt>Export to Excel</dt><dd>Take a day, a month, a year or everything.</dd></div></dl>
+</div><div class="ph rise"><img src="shots/lock.webp" width="810" height="1800" alt="Lock screen asking for a PIN" loading="lazy" decoding="async"></div></div></section>
+<section id="get"><div class="wash" aria-hidden="true"><i></i></div><div class="w ce">
+<h2>Get Money Manager</h2><p class="p">Free. Version 1.1.0, 1.9 MB, for Android 8.0 or newer.</p>
+<div class="cta"><a class="b b1" href="https://github.com/Klobay/money-manager/raw/main/docs/download/MoneyManager.apk">Download the app</a><a class="b b2" href="https://github.com/Klobay/money-manager" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>View on GitHub</a></div>
+<ol><li><span>Download the file on your phone and open it.</span></li><li><span>Android asks to allow installs from your browser. Allow it. The app isn’t on Google Play, so you may also see a warning.</span></li><li><span>Open Money Manager and choose your language, currency and color.</span></li></ol>
+<details><summary>Check the file</summary><div>SHA-256 of MoneyManager.apk<br><code id="sha">4e1d57d323de125c98e762cf370fa7b2ca780c398e56c5a3fea278d745488c2a</code><br><button type="button" data-c="sha">Copy</button></div></details>
+</div></section>
+<section id="src"><div class="w sp"><div><h2>Open source.</h2><p class="p">Written in Kotlin with Jetpack Compose, under the MIT License. Read it, change it, build your own.</p></div>
+<div><div class="cp"><code id="cl">git clone https://github.com/Klobay/money-manager</code><button type="button" data-c="cl">Copy</button></div><div class="cta"><a class="b b2" href="https://github.com/Klobay/money-manager" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.34c-2.23.49-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.07-.52.28-.88.51-1.08-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>View on GitHub</a></div></div></div></section>
+</main>
+<footer><div class="w"><span>Made by Merqace. Screens show sample data.</span><a href="https://github.com/Klobay/money-manager/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a><a href="https://ionic.io/ionicons" target="_blank" rel="noopener">Ionicons</a><a href="https://rsms.me/inter/" target="_blank" rel="noopener">Inter</a></div></footer>
+<script>
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)],press=(l,b)=>l.forEach(x=>x.setAttribute('aria-pressed',x===b));
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function swap(img,src,alt){const n=new Image,k=img.dataset.k=src;n.src='shots/'+src+'.webp';const go=()=>{if(img.dataset.k!==k)return;img.classList.add('sw','o');setTimeout(()=>{if(img.dataset.k!==k)return;img.src=n.src;if(alt)img.alt=alt;img.classList.remove('o')},still?0:160)};n.complete?go():n.onload=go}
+const buys=$$('#try li button');let shown=5050,run=0;
+function count(to){const from=shown,id=++run,t0=performance.now(),f=n=>{if(id!==run)return;const p=still?1:Math.min(1,(n-t0)/600),v=Math.round(from+(to-from)*(1-(1-p)**3));shown=v;$('#left').textContent=v.toLocaleString('en-US')+' DZD';if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+buys.forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');const s=buys.reduce((a,x)=>a+(x.getAttribute('aria-pressed')==='true'?+x.dataset.v:0),0);count(6000-s);$('#arc').style.strokeDashoffset=s/60;$('#say').textContent=s?'left to give back':'nothing spent yet'});
+$$('#tabs button').forEach(b=>b.onclick=()=>{press($$('#tabs button'),b);$('#cap').textContent=b.querySelector('i').textContent;swap($('#scr'),b.dataset.n,b.dataset.t)});
+const dots=$$('.dots button'),seg=$$('.seg button');
+function look(){const m=seg.find(x=>x.getAttribute('aria-pressed')==='true').dataset.m,d=dots.find(x=>x.getAttribute('aria-pressed')==='true');document.documentElement.dataset.a=d.dataset.a;swap($('#look'),m||d.dataset.s)}
+dots.forEach(b=>b.onclick=()=>{press(dots,b);press(seg,seg[0]);look()});
+seg.forEach(b=>b.onclick=()=>{press(seg,b);if(b.dataset.m)press(dots,dots[0]);look()});
+$$('[data-c]').forEach(b=>b.onclick=async()=>{const e=$('#'+b.dataset.c);try{await navigator.clipboard.writeText(e.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(e);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
+</script>
+</body>
+</html>
