@@ -1,0 +1,10 @@
+--------- beginning of main
+12-27 02:35:21.701  2167  2350 I Walkthrough: start welcome
+12-27 02:35:22.408  2167  2350 I Walkthrough: start language
+12-27 02:35:23.076  2167  2350 I Walkthrough: start currency
+12-27 02:35:23.696  2167  2350 I Walkthrough: start color
+12-27 02:35:24.335  2167  2350 I Walkthrough: start labels
+12-27 02:35:25.005  2167  2350 I Walkthrough: start try-before
+12-27 02:35:25.661  2167  2350 I Walkthrough: start try-after
+12-27 02:35:26.264  2167  2350 I Walkthrough: start ready
+12-27 02:35:26.876  2167  2350 I Walkthrough: start home-empty

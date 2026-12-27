@@ -1,0 +1,3 @@
+
+app.moneymanager.UpgradeTest:.
+app.moneymanager.WalkthroughTest:
