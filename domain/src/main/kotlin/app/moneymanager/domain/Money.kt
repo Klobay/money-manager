@@ -50,6 +50,11 @@ object Money {
         }
     }
 
+    fun number(amount: BigDecimal): String {
+        val whole = amount.stripTrailingZeros().scale() <= 0
+        return DecimalFormat(if (whole) "#,##0" else "#,##0.00", DecimalFormatSymbols(Locale.US)).format(amount)
+    }
+
     fun formatSigned(amount: BigDecimal, currency: String): String {
         val sign = if (amount.signum() < 0) "−" else if (amount.signum() > 0) "+" else ""
         return sign + format(amount.abs(), currency)

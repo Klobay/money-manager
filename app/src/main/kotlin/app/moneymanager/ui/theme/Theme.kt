@@ -1,153 +1,123 @@
 package app.moneymanager.ui.theme
 
-import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import app.moneymanager.data.AppAccent
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
+import app.moneymanager.R
+import app.moneymanager.data.AppAccent
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF0F766E), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD3F4EE), onPrimaryContainer = Color(0xFF042F2E),
-    secondary = Color(0xFF0F766E), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD3F4EE), onSecondaryContainer = Color(0xFF042F2E),
-    background = Color(0xFFF4F7F8), onBackground = Color(0xFF15202A),
-    surface = Color(0xFFFBFCFD), onSurface = Color(0xFF15202A),
-    surfaceVariant = Color(0xFFE9EFF2), onSurfaceVariant = Color(0xFF667680),
-    surfaceTint = Color.Transparent,
-    surfaceContainer = Color(0xFFF9FBFC), surfaceContainerHigh = Color(0xFFF0F4F6), surfaceContainerHighest = Color(0xFFE8EEF1),
-    outline = Color(0xFFD5DFE4), outlineVariant = Color(0xFFE5EBEE),
-    error = Color(0xFFB91C1C), errorContainer = Color(0xFFFEE2E2), onErrorContainer = Color(0xFF7F1D1D)
-)
+val Smooth = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
-// Charcoal-navy surfaces with a bright mint accent, matching the new welcome flow.
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF59E1CF), onPrimary = Color(0xFF053A38),
-    primaryContainer = Color(0xFF184C4B), onPrimaryContainer = Color(0xFFC3FFF5),
-    secondary = Color(0xFF59E1CF), onSecondary = Color(0xFF053A38),
-    secondaryContainer = Color(0xFF184C4B), onSecondaryContainer = Color(0xFFC3FFF5),
-    background = Color(0xFF0C121A), onBackground = Color(0xFFF2F6F8),
-    surface = Color(0xFF121B26), onSurface = Color(0xFFF2F6F8),
-    surfaceVariant = Color(0xFF202C39), onSurfaceVariant = Color(0xFFA5B2BD),
-    surfaceTint = Color.Transparent,
-    surfaceDim = Color(0xFF0A1017), surfaceBright = Color(0xFF2C3946),
-    surfaceContainerLowest = Color(0xFF091019), surfaceContainerLow = Color(0xFF101923),
-    surfaceContainer = Color(0xFF151F2B), surfaceContainerHigh = Color(0xFF1B2734), surfaceContainerHighest = Color(0xFF243241),
-    outline = Color(0xFF4B5B69), outlineVariant = Color(0xFF2A3846),
-    error = Color(0xFFF87171), errorContainer = Color(0xFF5A2A2A), onErrorContainer = Color(0xFFFEE2E2)
-)
+@Immutable
+class AccentColors(val dark: Color, val light: Color, val onDark: Color, val card: Color, val cardGlow: Color, val cardShade: Color, val slice: Color)
 
-private val AppTypography = Typography(
-    headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.25).sp),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
-    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
-)
-
-private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(9.dp),
-    small = RoundedCornerShape(13.dp),
-    medium = RoundedCornerShape(17.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(26.dp)
-)
-
-val AmountLarge = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp, fontFeatureSettings = "tnum")
-val AmountTitle = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-val AmountMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-
-class AccentPalette(
-    val light: Color, val lightContainer: Color, val onLightContainer: Color,
-    val dark: Color, val onDark: Color, val darkContainer: Color, val onDarkContainer: Color,
-    val heroStart: Color, val heroEnd: Color
-)
-
-private fun accentBase(a: AppAccent): Color = when (a) {
-    AppAccent.TEAL -> Color(0xFF0F766E)
-    AppAccent.BLUE -> Color(0xFF1D4ED8)
-    AppAccent.PURPLE -> Color(0xFF7C3AED)
-    AppAccent.ROSE -> Color(0xFFE11D48)
-    AppAccent.ORANGE -> Color(0xFFEA580C)
-    AppAccent.GREEN -> Color(0xFF16A34A)
+fun AppAccent.colors(): AccentColors = when (this) {
+    AppAccent.GREEN -> AccentColors(Color(0xFF30D158), Color(0xFF1E8E3E), Color(0xFF00230B), Color(0xFF0B5E2F), Color(0xFF17834A), Color(0xFF0A4A4A), Color(0xFF7DF0A3))
+    AppAccent.TEAL -> AccentColors(Color(0xFF40C8E0), Color(0xFF0B7285), Color(0xFF00242B), Color(0xFF0B5A69), Color(0xFF16808F), Color(0xFF123F6B), Color(0xFF8BE9F7))
+    AppAccent.BLUE -> AccentColors(Color(0xFF4C9BFF), Color(0xFF1F5FD0), Color(0xFF001B3D), Color(0xFF123F9C), Color(0xFF1F66D6), Color(0xFF2A2F86), Color(0xFFA9CBFF))
+    AppAccent.PURPLE -> AccentColors(Color(0xFFC57CFF), Color(0xFF7A3CC4), Color(0xFF24003D), Color(0xFF56249A), Color(0xFF8140C9), Color(0xFF2C2A80), Color(0xFFDCB8FF))
+    AppAccent.ROSE -> AccentColors(Color(0xFFFF6482), Color(0xFFC22A50), Color(0xFF3D000E), Color(0xFF94193D), Color(0xFFC93257), Color(0xFF5C1C6E), Color(0xFFFFB3C4))
+    AppAccent.ORANGE -> AccentColors(Color(0xFFFF9F0A), Color(0xFFB25A00), Color(0xFF2E1B00), Color(0xFF95450A), Color(0xFFBD6410), Color(0xFF7A1F2C), Color(0xFFFFD08A))
 }
 
-fun AppAccent.palette(): AccentPalette {
-    val b = accentBase(this)
-    val hero = if (this == AppAccent.TEAL) Color(0xFF13AFA5) else b
-    return AccentPalette(
-        light = b, lightContainer = lerp(b, Color.White, 0.86f), onLightContainer = lerp(b, Color.Black, 0.72f),
-        dark = lerp(b, Color.White, 0.38f), onDark = lerp(b, Color.Black, 0.85f),
-        darkContainer = lerp(b, Color.Black, 0.62f), onDarkContainer = lerp(b, Color.White, 0.85f),
-        heroStart = hero, heroEnd = lerp(hero, Color.Black, 0.34f)
+@Immutable
+class Palette(
+    val dark: Boolean,
+    val background: Color,
+    val ink: Color,
+    val dim: Color,
+    val faint: Color,
+    val separator: Color,
+    val group: Color,
+    val fill: Color,
+    val fillStrong: Color,
+    val raised: Color,
+    val bar: Color,
+    val sheet: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val positive: Color,
+    val negative: Color,
+    val onNegative: Color,
+    val brand: AccentColors
+)
+
+private fun palette(dark: Boolean, accent: AppAccent): Palette {
+    val brand = accent.colors()
+    return if (dark) Palette(
+        dark = true, background = Color.Black, ink = Color.White, dim = Color(0x9EEBEBF5), faint = Color(0x52EBEBF5),
+        separator = Color(0x57787880), group = Color(0xFF1A1A1C), fill = Color(0x38767680), fillStrong = Color(0x57767680),
+        raised = Color(0x8C787880), bar = Color(0xD6141416), sheet = Color(0xFF202023),
+        accent = brand.dark, onAccent = brand.onDark, positive = Color(0xFF30D158), negative = Color(0xFFFF5F57), onNegative = Color(0xFF2B0300), brand = brand
+    ) else Palette(
+        dark = false, background = Color(0xFFF2F2F7), ink = Color.Black, dim = Color(0xA83C3C43), faint = Color(0x573C3C43),
+        separator = Color(0x3D3C3C43), group = Color.White, fill = Color(0x1F767680), fillStrong = Color(0x33767680),
+        raised = Color.White, bar = Color(0xD9F9F9FB), sheet = Color(0xFFF2F2F7),
+        accent = brand.light, onAccent = Color.White, positive = Color(0xFF1E8E3E), negative = Color(0xFFD92D20), onNegative = Color.White, brand = brand
     )
 }
 
-val LocalAccent = staticCompositionLocalOf { AppAccent.TEAL.palette() }
+val LocalPalette = staticCompositionLocalOf { palette(true, AppAccent.GREEN) }
 
-object MoneyColors {
-    val positiveLight = Color(0xFF15803D)
-    val positiveDark = Color(0xFF4ADE80)
-    val warning = Color(0xFFD97706)
-    val heroStart = Color(0xFF0F766E)
-    val heroEnd = Color(0xFF155E75)
+val colors: Palette
+    @Composable @ReadOnlyComposable get() = LocalPalette.current
+
+@OptIn(ExperimentalTextApi::class)
+private fun inter(weight: FontWeight) = Font(R.font.inter, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+
+private val Inter = FontFamily(inter(FontWeight.Normal), inter(FontWeight.Medium), inter(FontWeight.SemiBold), inter(FontWeight.Bold))
+
+private fun style(size: Int, weight: FontWeight, tracking: Double, line: Double = 1.35) = TextStyle(
+    fontFamily = Inter, fontSize = size.sp, fontWeight = weight, letterSpacing = tracking.em, lineHeight = (size * line).sp, fontFeatureSettings = "tnum"
+)
+
+object Type {
+    val large = style(34, FontWeight.Bold, -0.032, 1.15)
+    val hero = style(46, FontWeight.Bold, -0.05, 1.2)
+    val entry = style(68, FontWeight.SemiBold, -0.06, 1.15)
+    val ring = style(30, FontWeight.Bold, -0.045, 1.2)
+    val figure = style(25, FontWeight.Bold, -0.04, 1.2)
+    val key = style(28, FontWeight.Normal, 0.0, 1.2)
+    val title = style(21, FontWeight.Bold, -0.025)
+    val headline = style(17, FontWeight.SemiBold, -0.02)
+    val body = style(16, FontWeight.Normal, -0.018)
+    val bodyMedium = style(16, FontWeight.Medium, -0.018)
+    val bodyStrong = style(16, FontWeight.SemiBold, -0.018)
+    val small = style(14, FontWeight.Normal, -0.01)
+    val tab = style(11, FontWeight.Medium, 0.0)
 }
 
 @Composable
-@ReadOnlyComposable
-fun positiveColor(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MoneyColors.positiveDark else MoneyColors.positiveLight
-
-@Composable
-fun MoneyManagerTheme(dark: Boolean = isSystemInDarkTheme(), accent: AppAccent = AppAccent.TEAL, content: @Composable () -> Unit) {
-    val palette = remember(accent) { accent.palette() }
-    val colors = remember(dark, accent) {
-        if (dark) DarkColors.copy(
-            primary = palette.dark, onPrimary = palette.onDark, primaryContainer = palette.darkContainer, onPrimaryContainer = palette.onDarkContainer,
-            secondary = palette.dark, onSecondary = palette.onDark, secondaryContainer = palette.darkContainer, onSecondaryContainer = palette.onDarkContainer
-        ) else LightColors.copy(
-            primary = palette.light, primaryContainer = palette.lightContainer, onPrimaryContainer = palette.onLightContainer,
-            secondary = palette.light, secondaryContainer = palette.lightContainer, onSecondaryContainer = palette.onLightContainer
+fun MoneyManagerTheme(dark: Boolean, accent: AppAccent, content: @Composable () -> Unit) {
+    val palette = remember(dark, accent) { palette(dark, accent) }
+    val scheme = remember(palette) {
+        if (dark) darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.group, onSurface = palette.ink)
+        else lightColorScheme(primary = palette.accent, background = palette.background, surface = palette.group, onSurface = palette.ink)
+    }
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(
+            LocalPalette provides palette, LocalContentColor provides palette.ink, LocalTextStyle provides Type.body, content = content
         )
     }
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.statusBarColor = colors.background.toArgb()
-            window.navigationBarColor = colors.surface.toArgb()
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(colors.background.toArgb()))
-            val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !dark
-            controller.isAppearanceLightNavigationBars = !dark
-        }
-    }
-    CompositionLocalProvider(LocalAccent provides palette) {
-        MaterialTheme(colorScheme = colors, typography = AppTypography, shapes = AppShapes, content = content)
-    }
 }
+
+fun Color.over(other: Color, amount: Float): Color = lerp(other, this, amount)

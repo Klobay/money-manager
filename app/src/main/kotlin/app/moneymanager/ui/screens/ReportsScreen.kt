@@ -1,229 +1,164 @@
 package app.moneymanager.ui.screens
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
-import app.moneymanager.ui.i18n.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.moneymanager.domain.Insights
-import app.moneymanager.domain.Ledger
 import app.moneymanager.domain.DateRange
-import app.moneymanager.domain.Money
-import app.moneymanager.ui.ManageViewModel
-import app.moneymanager.ui.theme.AmountLarge
-import app.moneymanager.ui.theme.positiveColor
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.DayOfWeek
-import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
+import app.moneymanager.ui.AppViewModel
+import app.moneymanager.ui.ReportState
+import app.moneymanager.ui.Span
+import app.moneymanager.ui.i18n.LocalArabic
+import app.moneymanager.ui.i18n.Text
+import app.moneymanager.ui.i18n.appLocale
+import app.moneymanager.ui.i18n.tr
+import app.moneymanager.ui.kit.*
+import app.moneymanager.ui.theme.Smooth
+import app.moneymanager.ui.theme.Type
+import app.moneymanager.ui.theme.colors
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.update
+import androidx.compose.material3.Text as RawText
+
+private fun shortName(span: Span, range: DateRange, locale: Locale): String = when (span) {
+    Span.WEEKS -> "${range.start.dayOfMonth}/${range.start.monthValue}"
+    Span.MONTHS -> range.start.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale)
+    Span.YEARS -> range.start.year.toString()
+}
+
+private fun longName(span: Span, range: DateRange, locale: Locale): String = when (span) {
+    Span.WEEKS -> range.start.format(DateTimeFormatter.ofPattern("d MMM", locale)) + " – " + range.end.format(DateTimeFormatter.ofPattern("d MMM", locale))
+    Span.MONTHS -> range.start.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+    Span.YEARS -> range.start.year.toString()
+}
 
 @Composable
-fun ReportsScreen(vm: ManageViewModel) {
-    val s by vm.reports.collectAsStateWithLifecycle()
-    val p = s.personal
-    var showSpendingHistory by remember { mutableStateOf(false) }
-    var historyPeriod by remember { mutableStateOf("Weeks") }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            val locale = app.moneymanager.ui.i18n.appLocale(app.moneymanager.ui.i18n.LocalArabic.current)
-            Text("${s.month.month.getDisplayName(java.time.format.TextStyle.FULL, locale)} ${s.month.year}", style = MaterialTheme.typography.headlineSmall)
+fun ReportsScreen(vm: AppViewModel, onBack: (() -> Unit)?) {
+    val state by vm.report.collectAsStateWithLifecycle()
+    val books by vm.books.collectAsStateWithLifecycle()
+    val report = state
+    Page("Reports", onBack = onBack, trailing = if (report != null && report.currencies.size > 1) ({
+        Box(Modifier.height(44.dp).tap {
+            val next = report.currencies[(report.currencies.indexOf(report.currency) + 1) % report.currencies.size]
+            vm.reportQuery.update { it.copy(currency = next) }
+        }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { RawText(report.currency, style = Type.headline, color = colors.accent) }
+    }) else null) {
+        if (report == null) return@Page
+        if (!report.hasData) {
+            item(key = "none") { EmptyNote("Not enough data yet", "Record some income and expenses to see reports.") }
+            return@Page
         }
-        if (!s.hasData || p == null) {
-            item {
-                EmptyState(Icons.Outlined.BarChart, "Not enough data yet", "Record some income and expenses to see reports.")
-            }
-            return@LazyColumn
-        }
-        item {
-            HeroCard {
-                Text("Net cash flow · this month (personal)", style = MaterialTheme.typography.labelLarge, color = OnHeroMuted)
-                Text(p.netCashFlow.display(), style = AmountLarge, color = OnHero)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Income", style = MaterialTheme.typography.labelMedium, color = OnHeroMuted)
-                        Text(p.income.display(), style = app.moneymanager.ui.theme.AmountMedium, color = OnHero)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Expenses", style = MaterialTheme.typography.labelMedium, color = OnHeroMuted)
-                        Text(p.personalExpenses.display(), style = app.moneymanager.ui.theme.AmountMedium, color = OnHero)
-                    }
-                }
-                Column(Modifier.padding(top = 6.dp)) {
-                    Text("Available balance (all time)", style = MaterialTheme.typography.labelMedium, color = OnHeroMuted)
-                    Text(p.availableBalance.display(), style = app.moneymanager.ui.theme.AmountMedium, color = OnHero)
-                }
-            }
-        }
-        item {
-            SurfaceCard {
-                Text("Money held and debts", style = MaterialTheme.typography.titleMedium)
-                LabeledAmount("Remaining across active allocations", p.entrustedRemaining.display())
-                LabeledAmount("Spent from other people's money this month", p.entrustedSpent.display())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LabeledAmount("Owed to me", p.owedToMe.display(), Modifier.weight(1f), positiveColor())
-                    LabeledAmount("I owe", p.iOwe.display(), Modifier.weight(1f), MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-        if (s.shares.isNotEmpty()) item {
-            SurfaceCard {
-                Text("Spending by category", style = MaterialTheme.typography.titleMedium)
-                val cur0 = s.shares.first().currency
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    Donut(s.shares.filter { it.currency == cur0 }.map { it.percent.toFloat() })
-                }
-                s.shares.forEachIndexed { i, sh ->
-                    val name = sh.categoryId?.let(s.lookup.categories::get) ?: "Other"
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(DonutColors[i % DonutColors.size]))
-                            Spacer(Modifier.width(8.dp))
-                            Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Text("${Money.format(sh.total, sh.currency)} · ${sh.percent.toPlainString()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        AppProgress(progress = sh.percent.toFloat() / 100f, color = DonutColors[i % DonutColors.size], height = 6.dp)
-                    }
-                }
-                Insights.topCategory(s.shares, s.shares.first().currency)?.let {
-                    Text("Highest: ${it.categoryId?.let(s.lookup.categories::get) ?: "Other"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            SurfaceCard(modifier = Modifier.clickable { showSpendingHistory = true }) {
-                Text("Spending history", style = MaterialTheme.typography.titleMedium)
-                Text("Tap chart to explore weeks, months and years", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                s.trend.groupBy { it.currency }.forEach { (cur, points) ->
-                    val max = points.maxOf { it.income.max(it.expenses) }
-                    if (max.signum() == 0) return@forEach
-                    Text(cur, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                        points.forEach { pt ->
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Bar(pt.income, max, MaterialTheme.colorScheme.primary)
-                                Bar(pt.expenses, max, MaterialTheme.colorScheme.error)
-                            }
+        item(key = "span") { Segmented(Span.entries.map { it.label }, report.query.span.ordinal, Modifier.padding(bottom = 14.dp)) { vm.setSpan(Span.entries[it]) } }
+        item(key = "chart") { SpendingChart(report) { i -> vm.reportQuery.update { it.copy(index = i) } } }
+        if (report.shares.isNotEmpty()) {
+            item(key = "categories") {
+                val slices = report.shares.map { (books?.categoriesById?.get(it.categoryId)?.tint ?: parseColor(null)) to it.percent.toFloat() }
+                Column {
+                    SectionTitle("Categories")
+                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).height(26.dp).clip(RoundedCornerShape(9.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        slices.forEachIndexed { i, (tint, percent) ->
+                            val weight by animateFloatAsState(percent.coerceAtLeast(0.6f), tween(520, easing = Smooth), label = "slice$i")
+                            Box(Modifier.weight(weight).fillMaxHeight().background(tint))
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        points.forEach { Text(it.month.monthValue.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Group {
+                        report.shares.forEachIndexed { i, s ->
+                            ListRow(
+                                books?.categoriesById?.get(s.categoryId)?.name ?: "Other", value = signedMoney(s.total, true, s.currency), valueColor = colors.negative,
+                                divider = i > 0, dividerInset = 40.dp, minHeight = 52.dp, titleStyle = Type.body,
+                                leading = { Box(Modifier.size(12.dp).clip(CircleShape).background(slices[i].first)) }
+                            )
+                        }
                     }
-                    Text("Teal = income, red = expenses", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item(key = "totals") {
+            Column {
+                SectionTitle("Totals")
+                Group {
+                    ListRow("Income", value = signedMoney(report.income, false, report.currency), valueColor = colors.positive, dividerInset = 16.dp, minHeight = 52.dp, titleStyle = Type.body)
+                    ListRow("Spent from others' money", value = signedMoney(report.entrustedSpent, true, report.currency), valueColor = colors.negative, divider = true, dividerInset = 16.dp, minHeight = 52.dp, titleStyle = Type.body)
+                    ListRow("Held for others now", value = shortMoney(report.held, report.currency), divider = true, dividerInset = 16.dp, minHeight = 52.dp, titleStyle = Type.body)
                 }
             }
         }
     }
-    if (showSpendingHistory) {
-        val today = LocalDate.now()
-        val buckets: List<Pair<String, DateRange>> = when (historyPeriod) {
-            "Weeks" -> (7 downTo 0).map { back ->
-                val end = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)).minusWeeks(back.toLong())
-                val start = end.minusDays(6)
-                "${start.dayOfMonth}/${start.monthValue} – ${end.dayOfMonth}/${end.monthValue}" to DateRange(start, end)
-            }
-            "Months" -> (11 downTo 0).map { back ->
-                val month = YearMonth.from(today).minusMonths(back.toLong())
-                month.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + month.year to DateRange(month.atDay(1), month.atEndOfMonth())
-            }
-            else -> (4 downTo 0).map { back ->
-                val year = today.year - back
-                year.toString() to DateRange(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { showSpendingHistory = false },
-            title = { Text("Spending history") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Weeks", "Months", "Years").forEach { period ->
-                            FilterChip(selected = historyPeriod == period, onClick = { historyPeriod = period }, label = { Text(period) })
-                        }
-                    }
-                    val currencySet = (s.transactions.map { it.currency } + s.allocations.map { it.currency }).toSortedSet()
-                    Column(Modifier.height(340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        currencySet.forEach { currency ->
-                            Text(currency, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            buckets.forEach { (label, range) ->
-                                val spent = Ledger.summary(s.allocations, s.transactions, emptyList(), range, today).personalExpenses[currency] ?: BigDecimal.ZERO
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(label, modifier = Modifier.width(92.dp), style = MaterialTheme.typography.labelMedium)
-                                    Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                        val max = buckets.maxOfOrNull { (_, r) -> Ledger.summary(s.allocations, s.transactions, emptyList(), r, today).personalExpenses[currency] ?: BigDecimal.ZERO } ?: BigDecimal.ZERO
-                                        val fraction = if (max.signum() == 0) 0f else spent.divide(max, 4, java.math.RoundingMode.HALF_UP).toFloat()
-                                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primary))
-                                    }
-                                    Text(Money.format(spent, currency), style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showSpendingHistory = false }) { Text("Close") } }
-        )
-    }
 }
 
 @Composable
-private fun Bar(value: BigDecimal, max: BigDecimal, color: Color) {
-    val fraction = if (max.signum() == 0) 0f else value.divide(max, 4, java.math.RoundingMode.HALF_UP).toFloat()
-    Box(Modifier.width(10.dp).height((88f * fraction).coerceAtLeast(2f).dp).clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)).background(color))
-}
-
-private val DonutColors = listOf(
-    Color(0xFF0F766E), Color(0xFF2563EB), Color(0xFFEA580C), Color(0xFF9333EA),
-    Color(0xFFDB2777), Color(0xFFCA8A04), Color(0xFF0891B2), Color(0xFF64748B)
-)
-
-@Composable
-private fun Donut(values: List<Float>) {
-    Canvas(Modifier.size(150.dp)) {
-        val stroke = 26.dp.toPx()
-        val arcSize = Size(size.width - stroke, size.height - stroke)
-        var start = -90f
-        values.forEachIndexed { i, v ->
-            val sweep = v / 100f * 360f
-            drawArc(
-                color = DonutColors[i % DonutColors.size], startAngle = start, sweepAngle = (sweep - 1.5f).coerceAtLeast(0.5f),
-                useCenter = false, topLeft = Offset(stroke / 2, stroke / 2), size = arcSize, style = Stroke(width = stroke)
+private fun SpendingChart(report: ReportState, onSelect: (Int) -> Unit) {
+    val locale = appLocale(LocalArabic.current)
+    val span = report.query.span
+    val index = report.index
+    val values = remember(report.totals) { report.totals.map { it.toFloat().coerceAtLeast(0f) } }
+    val top = values.max().coerceAtLeast(1f)
+    val average = values.average().toFloat()
+    val palette = colors
+    Group {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+            RawText("${tr("Spent in")} ${longName(span, report.ranges[index], locale)}", style = Type.small, color = palette.dim)
+            RollingText(signedMoney(report.totals[index], true, report.currency, full = true).trimStart('\u200E'), Type.large, palette.negative)
+            val before = if (index > 0) values[index - 1] else 0f
+            val change = if (before > 0f) ((values[index] / before - 1f) * 100).roundToInt() else null
+            Text(
+                when {
+                    change == null -> "Nothing to compare with"
+                    change == 0 -> "Same as the period before"
+                    else -> "${abs(change)}% ${if (change < 0) "less" else "more"} than before"
+                }, style = Type.small, color = palette.dim
             )
-            start += sweep
+            Row(
+                Modifier.fillMaxWidth().padding(top = 16.dp).height(150.dp).drawBehind {
+                    val y = size.height * (1f - average / top)
+                    if (average > 0f) drawLine(palette.dim, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+                },
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                values.forEachIndexed { i, v ->
+                    val fraction = animateFloatAsState((v / top).coerceAtLeast(0.02f), tween(520, easing = Smooth), label = "bar$i")
+                    val tint by animateColorAsState(if (i == index) palette.accent else palette.raised.takeIf { palette.dark } ?: palette.fillStrong, tween(220), label = "tint$i")
+                    val name = longName(span, report.ranges[i], locale) + " " + fullMoney(report.totals[i], report.currency)
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = name; selected = i == index }
+                            .clickable(remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(i) }
+                    ) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { scaleY = fraction.value; transformOrigin = TransformOrigin(0.5f, 1f) }.clip(RoundedCornerShape(7.dp)).background(tint))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                report.ranges.forEachIndexed { i, r ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        RawText(shortName(span, r, locale), style = Type.tab.copy(fontSize = Type.small.fontSize * 0.86f), color = if (i == index) palette.ink else palette.dim, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
         }
     }
 }

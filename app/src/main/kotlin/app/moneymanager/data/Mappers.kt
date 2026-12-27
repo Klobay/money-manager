@@ -62,4 +62,4 @@ fun ExchangeRateEntity.toDomain() = app.moneymanager.domain.ExchangeRate(fromCur
 
 fun app.moneymanager.domain.ExchangeRate.toEntity() = ExchangeRateEntity("$from-$to-$asOf", from, to, rate.toPlainString(), asOf.toString(), source)
 
-fun app.moneymanager.domain.Category.toEntity(order: Int) = CategoryEntity(id, name, kind, icon, colorHex, order)
+fun app.moneymanager.domain.Category.toEntity(order: Int) = CategoryEntity(id, name, kind, icon, colorHex, order, archived)

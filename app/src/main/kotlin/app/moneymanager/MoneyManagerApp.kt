@@ -7,32 +7,34 @@ import app.moneymanager.data.FinanceRepository
 import app.moneymanager.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MoneyManagerApp : Application() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     lateinit var repository: FinanceRepository
         private set
 
     lateinit var settings: SettingsStore
         private set
 
-    val startupReady = MutableStateFlow(false)
+    val ready = MutableStateFlow(false)
 
     override fun onCreate() {
         super.onCreate()
-        val db = Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").build()
-        repository = FinanceRepository(db)
+        repository = FinanceRepository(Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").build(), scope)
         settings = SettingsStore(this)
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch(Dispatchers.IO) {
             try {
                 repository.ensureDefaults()
-                if (!settings.onboardingComplete.first() && (settings.hasPriorConfiguration() || repository.hasUserData())) {
+                if (!settings.prefs.first().onboardingComplete && (settings.hasPriorConfiguration() || repository.hasUserData())) {
                     settings.setOnboardingComplete(true)
                 }
             } finally {
-                startupReady.value = true
+                ready.value = true
             }
         }
     }

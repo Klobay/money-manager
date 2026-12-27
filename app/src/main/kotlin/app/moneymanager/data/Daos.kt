@@ -37,6 +37,12 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE allocationId = :allocationId ORDER BY dateTime DESC, id")
     suspend fun forAllocation(allocationId: String): List<TransactionEntity>
 
+    @Query("SELECT * FROM transactions WHERE debtId = :debtId")
+    suspend fun forDebt(debtId: String): List<TransactionEntity>
+
+    @Query("DELETE FROM transactions WHERE goalId = :goalId")
+    suspend fun deleteForGoal(goalId: String)
+
     @Query("SELECT * FROM transactions ORDER BY dateTime DESC, id")
     suspend fun all(): List<TransactionEntity>
 
@@ -85,6 +91,9 @@ interface DebtDao {
     @Query("SELECT * FROM debts ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DebtEntity>>
 
+    @Query("SELECT * FROM debts WHERE id = :id")
+    suspend fun get(id: String): DebtEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(entity: DebtEntity): Long
 
@@ -127,14 +136,31 @@ interface DirectoryDao {
     @Query("SELECT COUNT(*) FROM accounts")
     suspend fun accountCount(): Int
 
-    @Query("SELECT * FROM categories") suspend fun categories(): List<CategoryEntity>
-    @Query("SELECT * FROM accounts") suspend fun accounts(): List<AccountEntity>
+    @Query("SELECT * FROM categories ORDER BY sortOrder, name") suspend fun categories(): List<CategoryEntity>
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, name") suspend fun accounts(): List<AccountEntity>
     @Query("SELECT * FROM debts") suspend fun debts(): List<DebtEntity>
     @Query("SELECT * FROM budgets") suspend fun budgets(): List<BudgetEntity>
     @Query("SELECT * FROM goals") suspend fun goals(): List<GoalEntity>
     @Query("SELECT * FROM notes") suspend fun notes(): List<NoteEntity>
     @Query("SELECT * FROM exchange_rates") suspend fun rates(): List<ExchangeRateEntity>
     @Query("SELECT * FROM allocations") suspend fun allocations(): List<AllocationEntity>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM allocations) OR EXISTS(SELECT 1 FROM transactions) OR EXISTS(SELECT 1 FROM debts) OR " +
+            "EXISTS(SELECT 1 FROM goals) OR EXISTS(SELECT 1 FROM budgets) OR EXISTS(SELECT 1 FROM people)"
+    )
+    suspend fun hasUserData(): Boolean
+
+    @Query("DELETE FROM transactions") suspend fun clearTransactions()
+    @Query("DELETE FROM allocations") suspend fun clearAllocations()
+    @Query("DELETE FROM debts") suspend fun clearDebts()
+    @Query("DELETE FROM goals") suspend fun clearGoals()
+    @Query("DELETE FROM budgets") suspend fun clearBudgets()
+    @Query("DELETE FROM notes") suspend fun clearNotes()
+    @Query("DELETE FROM exchange_rates") suspend fun clearRates()
+    @Query("DELETE FROM people") suspend fun clearPeople()
+    @Query("DELETE FROM categories") suspend fun clearCategories()
+    @Query("DELETE FROM accounts") suspend fun clearAccounts()
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCategories(items: List<CategoryEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAccounts(items: List<AccountEntity>)

@@ -1,8 +1,0 @@
-HSPLandroidx/compose/**;->**(**)**
-HSPLandroidx/lifecycle/**;->**(**)**
-HSPLandroidx/navigation/**;->**(**)**
-HSPLandroidx/room/**;->**(**)**
-HSPLandroidx/datastore/**;->**(**)**
-HSPLapp/moneymanager/**;->**(**)**
-Landroidx/compose/**;
-Lapp/moneymanager/**;

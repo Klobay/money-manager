@@ -1,221 +1,165 @@
 package app.moneymanager.ui.screens
 
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import app.moneymanager.ui.i18n.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.Column
-import app.moneymanager.ui.theme.MoneyColors
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.moneymanager.data.AllocationWithSummary
+import app.moneymanager.R
+import app.moneymanager.data.Books
+import app.moneymanager.data.Prefs
 import app.moneymanager.domain.AllocationStatus
-import app.moneymanager.domain.Money
-import app.moneymanager.ui.HomeViewModel
-import app.moneymanager.ui.theme.AmountLarge
+import app.moneymanager.domain.Transaction
+import app.moneymanager.domain.TxType
+import app.moneymanager.domain.isOutflowForDisplay
+import app.moneymanager.ui.AllocationView
+import app.moneymanager.ui.AppViewModel
+import app.moneymanager.ui.HomeState
+import app.moneymanager.ui.i18n.Text
+import app.moneymanager.ui.i18n.tr
+import app.moneymanager.ui.kit.*
+import app.moneymanager.ui.theme.Type
+import app.moneymanager.ui.theme.colors
 import java.math.BigDecimal
+import androidx.compose.material3.Text as RawText
 
 @Composable
-fun HomeScreen(
-    vm: HomeViewModel,
-    onOpen: (String) -> Unit
-) {
-    val state by vm.state.collectAsStateWithLifecycle()
-    val lookup by vm.lookup.collectAsStateWithLifecycle()
-    val hidden by vm.hideBalance.collectAsStateWithLifecycle()
-    val savedCurrency by vm.homeCurrency.collectAsStateWithLifecycle()
-    val currencies by vm.homeCurrencies.collectAsStateWithLifecycle()
-    val cur = if (savedCurrency in currencies) savedCurrency else currencies.first()
-    var menu by remember { mutableStateOf(false) }
-    val mask = "******"
-    val played = remember { mutableSetOf<Any>() }
-    val active = remember(state.items) { state.items.filter { it.allocation.status == AllocationStatus.ACTIVE } }
-    val archived = remember(state.items) { state.items.filter { it.allocation.status == AllocationStatus.ARCHIVED } }
-    var showArchived by remember { mutableStateOf(false) }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = ListPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll: () -> Unit) {
+    val state by vm.home.collectAsStateWithLifecycle()
+    val books by vm.books.collectAsStateWithLifecycle()
+    val overlays = LocalOverlays.current
+    val home = state
+    Page(
+        "Home",
+        header = {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val name = tr("Money Manager")
+                LogoMark(38.dp, Modifier.semantics { contentDescription = name })
+                Spacer(Modifier.weight(1f))
+                GlyphButton(R.drawable.ic_ellipsis_horizontal_circle_outline, "More", size = 28.dp) { open("more") }
+            }
+        }
     ) {
-        item {
-            HeroCard(Modifier.staggerIn(0, played, "hero")) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("My balance", style = MaterialTheme.typography.labelLarge, color = OnHeroMuted, modifier = Modifier.weight(1f))
-                    Box {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).clickable(enabled = currencies.size > 1) { menu = true }
-                                .background(Color.White.copy(alpha = 0.18f)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(cur, style = MaterialTheme.typography.labelLarge, color = OnHero)
-                            if (currencies.size > 1) Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, tint = OnHero, modifier = Modifier.size(18.dp))
-                            else Spacer(Modifier.width(6.dp))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            currencies.forEach { c ->
-                                DropdownMenuItem(text = { Text(c) }, onClick = { vm.setHomeCurrency(c); menu = false })
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (hidden) "$mask $cur" else Money.format(state.available[cur] ?: BigDecimal.ZERO, cur),
-                        style = AmountLarge, color = OnHero, maxLines = 1, modifier = Modifier.weight(1f, fill = false)
-                    )
-                    IconButton(onClick = { vm.setHideBalance(!hidden) }) {
-                        Icon(if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = if (hidden) "Show" else "Hide", tint = OnHero)
-                    }
-                }
-                val others = currencies.filter { it != cur }
-                if (others.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    others.forEach { c ->
-                        Text(
-                            if (hidden) "$mask $c" else Money.format(state.available[c] ?: BigDecimal.ZERO, c),
-                            style = MaterialTheme.typography.labelLarge, color = OnHero, maxLines = 1,
-                            modifier = Modifier.clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MonthStat(
-                        "Income this month", Icons.Outlined.ArrowDownward, Color(0xFF86EFAC),
-                        if (hidden) "$mask $cur" else Money.format(state.monthIncome[cur] ?: BigDecimal.ZERO, cur), Modifier.weight(1f)
-                    )
-                    MonthStat(
-                        "Spent this month", Icons.Outlined.ArrowUpward, Color(0xFFFCA5A5),
-                        if (hidden) "$mask $cur" else Money.format(state.monthExpenses[cur] ?: BigDecimal.ZERO, cur), Modifier.weight(1f)
-                    )
+        item(key = "balance", contentType = "balance") { BalanceCard(vm, prefs, home) }
+        if (home == null) return@Page
+        if (home.empty) item(key = "empty") { EmptyNote("Nothing here yet", "Tap + to add your first one.") }
+        if (home.allocations.isNotEmpty()) {
+            item(key = "allocations", contentType = "section") { SectionTitle("Allocations") }
+            allocationRows(home.allocations, open)
+        }
+        if (home.recent.isNotEmpty()) {
+            item(key = "recent", contentType = "section") {
+                SectionTitle("Recent") {
+                    Box(Modifier.height(32.dp).tap(onClick = onSeeAll), contentAlignment = Alignment.Center) { Text("See All", color = colors.accent) }
                 }
             }
-        }
-        if (state.loaded && state.items.isEmpty()) {
-            item {
-                EmptyState(
-                    Icons.Outlined.AccountBalanceWallet,
-                    "No money recorded yet",
-                    "Tap + when someone gives you money for a purchase. Then add each expense and always see what is left."
-                )
-            }
-        }
-        if (state.loaded && state.items.isNotEmpty() && active.isEmpty()) {
-            item {
-                EmptyState(
-                    Icons.Outlined.AccountBalanceWallet,
-                    "No active allocations",
-                    "Everything is completed or archived. Find them in More."
-                )
-            }
-        }
-        if (active.isNotEmpty()) item { SectionHeader("Allocations") }
-        itemsIndexed(active, key = { _, item -> item.allocation.id }, contentType = { _, _ -> "allocation" }) { i, item ->
-            AllocationCard(item, onOpen, Modifier.staggerIn(i + 1, played, item.allocation.id), item.allocation.personId?.let(lookup.people::get))
-        }
-        if (archived.isNotEmpty()) {
-            item(key = "archived-header") {
-                SurfaceCard(onClick = { showArchived = !showArchived }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Outlined.Archive, MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(12.dp))
-                        Text("Archived", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Pill("${archived.size}")
-                        Icon(if (showArchived) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (showArchived) items(archived, key = { "arch-${it.allocation.id}" }, contentType = { "allocation" }) { AllocationCard(it, onOpen, personName = it.allocation.personId?.let(lookup.people::get)) }
+            transactionRows("recent", home.recent, books) { t -> overlays.show { EntrySheet(vm, prefs, modeFor(t.type), edit = t) } }
         }
     }
 }
 
 @Composable
-fun AllocationCard(item: AllocationWithSummary, onOpen: (String) -> Unit, modifier: Modifier = Modifier, personName: String? = null) {
-    val a = item.allocation
-    val s = item.summary
-    val barColor = when {
-        s.isOverspent -> MaterialTheme.colorScheme.error
-        s.spentPercent.toFloat() >= 80f -> MoneyColors.warning
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val done = a.status == AllocationStatus.COMPLETED
-    SurfaceCard(modifier, onClick = { onOpen(a.id) }) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(a.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (personName != null) Text("From $personName", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun BalanceCard(vm: AppViewModel, prefs: Prefs, home: HomeState?) {
+    val brand = colors.brand
+    val currency = prefs.homeCurrency
+    val muted = Color.White.copy(alpha = 0.86f)
+    Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).brandCard(brand.card, brand.cardGlow, brand.cardShade)) {
+        Text("My balance", style = Type.small.copy(fontWeight = Type.bodyMedium.fontWeight), color = muted, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 2.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            val shown = shortMoney(home?.available?.get(currency) ?: BigDecimal.ZERO, currency)
+            RollingText(shown.trimStart('\u200E'), if (shown.length > 11) Type.large else Type.hero, Color.White)
+            Row(
+                Modifier.height(44.dp).tap(prefs.homeCurrencies.size > 1) {
+                    val next = prefs.homeCurrencies[(prefs.homeCurrencies.indexOf(currency) + 1) % prefs.homeCurrencies.size]
+                    vm.edit { setHomeCurrency(next) }
+                }.padding(start = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                RawText(currency, style = Type.headline, color = muted)
+                if (prefs.homeCurrencies.size > 1) Glyph(R.drawable.ic_chevron_down_outline, muted, size = 13.dp)
             }
-            if (a.status != AllocationStatus.ACTIVE) {
-                Spacer(Modifier.width(8.dp))
-                Pill(a.status.pretty())
-            }
+            GlyphButton(
+                if (prefs.hideBalance) R.drawable.ic_eye_off_outline else R.drawable.ic_eye_outline, if (prefs.hideBalance) "Show" else "Hide", color = muted, size = 24.dp
+            ) { vm.edit { setHideBalance(!prefs.hideBalance) } }
         }
-        LabeledAmount("Remaining", Money.format(s.remaining, a.currency), valueColor = if (s.isOverspent) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified)
-        AppProgress(progress = if (done) 1f else s.spentPercent.toFloat() / 100f, color = barColor)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                "Spent ${Money.format(s.spent, a.currency)} of ${Money.format(s.original, a.currency)}",
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Text(if (done) "Completed" else "${s.spentPercent.toPlainString()}% spent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.46f)).padding(start = 20.dp, end = 20.dp, top = 13.dp, bottom = 15.dp)) {
+            MonthFigure("Income", signedMoney(home?.income?.get(currency) ?: BigDecimal.ZERO, false, currency), Color(0xFF4ADE74), Modifier.weight(1f))
+            MonthFigure("Spent", signedMoney(home?.spent?.get(currency) ?: BigDecimal.ZERO, true, currency), Color(0xFFFF8D84), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun MonthStat(label: String, icon: ImageVector, tint: Color, value: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = OnHeroMuted, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.labelLarge, color = OnHero, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+private fun MonthFigure(label: String, value: String, tint: Color, modifier: Modifier) {
+    Column(modifier) {
+        Text(label, style = Type.small, color = Color.White.copy(alpha = 0.8f))
+        RawText(value, style = Type.headline.copy(fontSize = Type.title.fontSize), color = tint, maxLines = 1)
     }
 }
+
+fun LazyListScope.allocationRows(items: List<AllocationView>, open: (String) -> Unit) {
+    itemsIndexed(items, key = { _, a -> "alloc-${a.allocation.id}" }, contentType = { _, _ -> "allocation" }) { i, a ->
+        val total = a.summary.totalFunded
+        val left = a.summary.remaining
+        val fraction = if (total.signum() == 0) 0f else (left.toDouble() / total.toDouble()).toFloat()
+        val over = left.signum() < 0
+        ListRow(
+            a.allocation.title, Modifier.animateItem().clip(groupShape(i == 0, i == items.lastIndex)).background(colors.group),
+            subtitle = a.personName?.let { "From $it" }, value = shortMoney(left, a.allocation.currency),
+            valueColor = if (over) colors.negative else colors.ink, valueStyle = Type.bodyStrong, titleStyle = Type.bodyStrong,
+            divider = i > 0, chevron = true, minHeight = 68.dp, translateTitle = false,
+            leading = {
+                Ring(if (a.allocation.status == AllocationStatus.ACTIVE) fraction else 0f, hueFor(a.personName ?: a.allocation.id), 44.dp, 4.dp) {
+                    RawText(initial(a.personName ?: a.allocation.title), style = Type.bodyStrong)
+                }
+            }
+        ) { open("allocation/${a.allocation.id}") }
+    }
+}
+
+fun modeFor(type: TxType): EntryMode = when (type) {
+    TxType.INCOME -> EntryMode.INCOME
+    TxType.ALLOCATION_FUNDING -> EntryMode.RECEIVED
+    else -> EntryMode.EXPENSE
+}
+
+val EditableTypes = setOf(TxType.INCOME, TxType.EXPENSE, TxType.ALLOCATION_FUNDING)
+
+fun LazyListScope.transactionRows(prefix: String, items: List<Transaction>, books: Books?, showOwner: Boolean = true, offset: Int = 0, onEdit: (Transaction) -> Unit) {
+    itemsIndexed(items, key = { _, t -> "$prefix-${t.id}" }, contentType = { _, _ -> "transaction" }) { i, t ->
+        val category = t.categoryId?.let { books?.categoriesById?.get(it) }
+        val allocation = t.allocationId?.let { books?.allocationsById?.get(it) }
+        val out = t.type.isOutflowForDisplay
+        val plain = t.type == TxType.EXPENSE || t.type == TxType.INCOME
+        val title = t.description.ifBlank { if (plain && category != null) category.name else typeLabel(t.type) }
+        val owner = allocation?.takeIf { showOwner && !it.kind.personalMoney }?.personId?.let { books?.peopleById?.get(it)?.name }
+        ListRow(
+            title, Modifier.animateItem().clip(groupShape(i + offset == 0, i == items.lastIndex)).background(colors.group),
+            subtitle = when {
+                owner != null -> "$owner's money"
+                !plain && t.description.isNotBlank() -> typeLabel(t.type)
+                else -> null
+            },
+            value = signedMoney(t.amount, out, t.currency), valueColor = if (out) colors.negative else colors.positive,
+            divider = i + offset > 0, translateTitle = t.description.isBlank(),
+            leading = {
+                GlyphCircle(
+                    if (category != null) categoryIcon(category.icon) else if (out) R.drawable.ic_arrow_up_outline else R.drawable.ic_arrow_down_outline,
+                    category?.tint ?: Color(0xFF7C7C84)
+                )
+            },
+            onClick = if (t.type in EditableTypes) ({ onEdit(t) }) else null
+        )
+    }
+}
+
+fun typeLabel(type: TxType): String = type.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }

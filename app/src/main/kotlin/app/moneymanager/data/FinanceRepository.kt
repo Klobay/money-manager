@@ -1,27 +1,19 @@
 package app.moneymanager.data
 
 import androidx.room.withTransaction
-import app.moneymanager.domain.Allocation
-import app.moneymanager.domain.AllocationEngine
-import app.moneymanager.domain.AllocationStatus
-import app.moneymanager.domain.AllocationSummary
-import app.moneymanager.domain.CloseOutOption
-import app.moneymanager.domain.SpendCheck
-import app.moneymanager.domain.Transaction
-import app.moneymanager.domain.TxType
-import app.moneymanager.domain.Backup
-import app.moneymanager.domain.BackupData
-import app.moneymanager.domain.DefaultCatalog
-import app.moneymanager.domain.Lookup
+import app.moneymanager.domain.*
 import app.moneymanager.domain.export.ReportData
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 
 sealed interface SaveResult {
     data object Saved : SaveResult
@@ -30,23 +22,42 @@ sealed interface SaveResult {
     data class Rejected(val reason: String) : SaveResult
 }
 
-data class AllocationWithSummary(val allocation: Allocation, val summary: AllocationSummary)
+data class Books(
+    val allocations: List<Allocation> = emptyList(),
+    val transactions: List<Transaction> = emptyList(),
+    val debts: List<Debt> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+    val people: List<PersonEntity> = emptyList(),
+    val categories: List<CategoryEntity> = emptyList()
+) {
+    val summaries: Map<String, AllocationSummary> = AllocationEngine.summarizeAll(allocations, transactions)
+    val peopleById: Map<String, PersonEntity> = people.associateBy { it.id }
+    val categoriesById: Map<String, CategoryEntity> = categories.associateBy { it.id }
+    val allocationsById: Map<String, Allocation> = allocations.associateBy { it.id }
+}
 
-class FinanceRepository(private val db: AppDatabase) {
+class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
     private val allocationDao = db.allocations()
     private val txDao = db.transactions()
     private val peopleDao = db.people()
+    private val debtDao = db.debts()
     private val dir = db.directory()
 
-    val allocations: Flow<List<Allocation>> = allocationDao.observeAll().map { l -> l.map { it.toDomain() } }.flowOn(Dispatchers.Default)
-    val transactions: Flow<List<Transaction>> = txDao.observeAll().map { l -> l.map { it.toDomain() } }.flowOn(Dispatchers.Default)
-    val people: Flow<List<PersonEntity>> = peopleDao.observeAll()
-    val categories: Flow<List<CategoryEntity>> = dir.observeCategories()
-    val accounts: Flow<List<AccountEntity>> = dir.observeAccounts()
+    private val records = combine(
+        allocationDao.observeAll().map { l -> l.map { it.toDomain() } },
+        txDao.observeAll().map { l -> l.map { it.toDomain() } },
+        debtDao.observeAll().map { l -> l.map { it.toDomain() } }
+    ) { a, t, d -> Triple(a, t, d) }
 
-    val lookup: Flow<Lookup> = combine(people, categories, accounts) { p, c, a ->
-        Lookup(p.associate { it.id to it.name }, c.associate { it.id to it.name }, a.associate { it.id to it.name })
-    }
+    private val plans = combine(
+        dir.observeBudgets().map { l -> l.map { it.toDomain() } },
+        dir.observeGoals().map { l -> l.map { it.toDomain() } }
+    ) { b, g -> b to g }
+
+    val books: SharedFlow<Books> = combine(records, plans, peopleDao.observeAll(), dir.observeAllCategories()) { (a, t, d), (b, g), p, c ->
+        Books(a, t, d, b, g, p, c)
+    }.flowOn(Dispatchers.Default).shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     suspend fun ensureDefaults() {
         db.withTransaction {
@@ -55,10 +66,8 @@ class FinanceRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun addTransaction(tx: Transaction): SaveResult {
-        require(tx.type == TxType.INCOME || (tx.type == TxType.EXPENSE && tx.allocationId == null))
-        return if (txDao.insert(tx.toEntity()) == -1L) SaveResult.Duplicate else SaveResult.Saved
-    }
+    suspend fun addTransaction(tx: Transaction): SaveResult =
+        if (txDao.insert(tx.toEntity()) == -1L) SaveResult.Duplicate else SaveResult.Saved
 
     suspend fun reportData(): ReportData {
         val people = peopleDao.all().associate { it.id to it.name }
@@ -78,38 +87,32 @@ class FinanceRepository(private val db: AppDatabase) {
             people = people.associate { it.id to it.name }, categories = cats.associate { it.id to it.name },
             accounts = accs.associate { it.id to it.name }, notes = dir.notes().associate { it.scope to it.text },
             budgets = dir.budgets().map { it.toDomain() }, rates = dir.rates().map { it.toDomain() },
-            personRecords = people.map { app.moneymanager.domain.Person(it.id, it.name, it.phone, it.label, it.notes) },
-            categoryRecords = cats.map { app.moneymanager.domain.Category(it.id, it.name, it.kind, it.icon, it.colorHex) },
-            accountRecords = accs.map { app.moneymanager.domain.Account(it.id, it.name, it.type) }
+            personRecords = people.map { Person(it.id, it.name, it.phone, it.label, it.notes, it.archived) },
+            categoryRecords = cats.map { Category(it.id, it.name, it.kind, it.icon, it.colorHex, it.archived) },
+            accountRecords = accs.map { Account(it.id, it.name, it.type) }
         )
     }
 
-    suspend fun hasUserData(): Boolean {
-        val data = snapshot()
-        return data.allocations.isNotEmpty() || data.transactions.isNotEmpty() || data.debts.isNotEmpty() ||
-            data.goals.isNotEmpty() || data.budgets.isNotEmpty() || data.notes.isNotEmpty() ||
-            data.people.isNotEmpty() || data.rates.isNotEmpty()
-    }
+    suspend fun hasUserData(): Boolean = dir.hasUserData()
 
     suspend fun exportBackupText(): String = Backup.export(snapshot(), LocalDateTime.now())
 
-    suspend fun restore(data: BackupData) {
-        val safety = snapshot()
-        try {
-            replaceAll(data)
-        } catch (e: Exception) {
-            replaceAll(safety)
-            throw e
-        }
-    }
-
-    private suspend fun replaceAll(d: BackupData) {
-        db.clearAllTables()
+    suspend fun restore(d: BackupData) {
         db.withTransaction {
-            val peopleRecords = d.personRecords.ifEmpty { d.people.map { (id, name) -> app.moneymanager.domain.Person(id, name) } }
-            val catRecords = d.categoryRecords.ifEmpty { d.categories.map { (id, name) -> app.moneymanager.domain.Category(id, name, "EXPENSE", "category", "#64748B") } }
-            val accRecords = d.accountRecords.ifEmpty { d.accounts.map { (id, name) -> app.moneymanager.domain.Account(id, name, "OTHER") } }
-            dir.insertPeople(peopleRecords.map { PersonEntity(it.id, it.name, it.phone, it.label, it.notes) })
+            dir.clearTransactions()
+            dir.clearAllocations()
+            dir.clearDebts()
+            dir.clearGoals()
+            dir.clearBudgets()
+            dir.clearNotes()
+            dir.clearRates()
+            dir.clearPeople()
+            dir.clearCategories()
+            dir.clearAccounts()
+            val peopleRecords = d.personRecords.ifEmpty { d.people.map { (id, name) -> Person(id, name) } }
+            val catRecords = d.categoryRecords.ifEmpty { d.categories.map { (id, name) -> Category(id, name, "EXPENSE", "category", "#64748B") } }
+            val accRecords = d.accountRecords.ifEmpty { d.accounts.map { (id, name) -> Account(id, name, "OTHER") } }
+            dir.insertPeople(peopleRecords.map { PersonEntity(it.id, it.name, it.phone, it.label, it.notes, it.archived) })
             dir.insertCategories(catRecords.mapIndexed { i, c -> c.toEntity(i) })
             dir.insertAccounts(accRecords.mapIndexed { i, a -> AccountEntity(a.id, a.name, a.type, i) })
             dir.insertAllocations(d.allocations.map { it.toEntity() })
@@ -121,11 +124,6 @@ class FinanceRepository(private val db: AppDatabase) {
             dir.insertTransactions(d.transactions.map { it.toEntity() })
         }
     }
-
-    val allocationSummaries: Flow<List<AllocationWithSummary>> =
-        combine(allocations, transactions) { allocs, txs ->
-            allocs.map { AllocationWithSummary(it, AllocationEngine.summarize(it, txs)) }
-        }
 
     suspend fun personIdForName(name: String): String? {
         val clean = name.trim()
@@ -191,14 +189,9 @@ class FinanceRepository(private val db: AppDatabase) {
         }
     }
 
-    val debts: Flow<List<app.moneymanager.domain.Debt>> = db.debts().observeAll().map { l -> l.map { it.toDomain() } }
-    val budgets: Flow<List<app.moneymanager.domain.Budget>> = dir.observeBudgets().map { l -> l.map { it.toDomain() } }
-    val goals: Flow<List<app.moneymanager.domain.Goal>> = dir.observeGoals().map { l -> l.map { it.toDomain() } }
-    val allCategories: Flow<List<CategoryEntity>> = dir.observeAllCategories()
-
-    suspend fun createDebt(debt: app.moneymanager.domain.Debt, principalTxId: String): SaveResult = db.withTransaction {
-        if (db.debts().insert(debt.toEntity()) == -1L) return@withTransaction SaveResult.Duplicate
-        val type = if (debt.direction == app.moneymanager.domain.DebtDirection.I_OWE) TxType.DEBT_BORROWED else TxType.MONEY_LENT
+    suspend fun createDebt(debt: Debt, principalTxId: String): SaveResult = db.withTransaction {
+        if (debtDao.insert(debt.toEntity()) == -1L) return@withTransaction SaveResult.Duplicate
+        val type = if (debt.direction == DebtDirection.I_OWE) TxType.DEBT_BORROWED else TxType.MONEY_LENT
         txDao.insert(
             Transaction(
                 principalTxId, type, debt.originalAmount, debt.currency, debt.createdAt.atStartOfDay(),
@@ -211,47 +204,41 @@ class FinanceRepository(private val db: AppDatabase) {
     suspend fun recordRepayment(tx: Transaction, allowOverpay: Boolean): SaveResult {
         require(tx.type == TxType.DEBT_REPAYMENT || tx.type == TxType.LOAN_REPAYMENT_RECEIVED)
         return db.withTransaction {
-            val debt = db.debts().observeAll().first().firstOrNull { it.id == tx.debtId }?.toDomain()
-                ?: return@withTransaction SaveResult.Rejected("Debt no longer exists")
+            val debt = debtDao.get(checkNotNull(tx.debtId))?.toDomain() ?: return@withTransaction SaveResult.Rejected("Debt no longer exists")
             if (debt.currency != tx.currency) return@withTransaction SaveResult.Rejected("Currency must match the debt")
-            val summary = app.moneymanager.domain.DebtEngine.summarize(debt, txDao.all().map { it.toDomain() }, java.time.LocalDate.now())
-            if (!allowOverpay && app.moneymanager.domain.DebtEngine.wouldOverpay(summary, tx.amount)) {
-                return@withTransaction SaveResult.Rejected("This is more than the outstanding ${summary.outstanding.toPlainString()} ${debt.currency}")
+            val summary = DebtEngine.summarize(debt, txDao.forDebt(debt.id).map { it.toDomain() }, LocalDate.now())
+            if (!allowOverpay && DebtEngine.wouldOverpay(summary, tx.amount)) {
+                return@withTransaction SaveResult.Rejected("This is more than the outstanding ${Money.format(summary.outstanding, debt.currency)}")
             }
             if (txDao.insert(tx.toEntity()) == -1L) SaveResult.Duplicate else SaveResult.Saved
         }
     }
 
     suspend fun setDebtArchived(id: String, archived: Boolean) {
-        val e = db.debts().observeAll().first().firstOrNull { it.id == id } ?: return
-        db.debts().update(e.copy(archived = archived))
+        val e = debtDao.get(id) ?: return
+        debtDao.update(e.copy(archived = archived))
     }
 
-    suspend fun saveBudget(b: app.moneymanager.domain.Budget) = dir.insertBudgets(listOf(b.toEntity()))
+    suspend fun saveBudget(b: Budget) = dir.insertBudgets(listOf(b.toEntity()))
     suspend fun deleteBudget(id: String) = dir.deleteBudget(id)
-    suspend fun saveGoal(g: app.moneymanager.domain.Goal) = dir.insertGoals(listOf(g.toEntity()))
+    suspend fun saveGoal(g: Goal) = dir.insertGoals(listOf(g.toEntity()))
     suspend fun deleteGoal(id: String) = db.withTransaction {
-        txDao.all().filter { it.goalId == id }.forEach { txDao.delete(it.id) }
+        txDao.deleteForGoal(id)
         dir.deleteGoal(id)
-    }
-
-    suspend fun addGoalTransaction(tx: Transaction): SaveResult {
-        require(tx.type == TxType.GOAL_CONTRIBUTION || tx.type == TxType.GOAL_WITHDRAWAL)
-        return if (txDao.insert(tx.toEntity()) == -1L) SaveResult.Duplicate else SaveResult.Saved
     }
 
     suspend fun savePerson(p: PersonEntity) = dir.insertPeople(listOf(p))
 
     suspend fun deletePerson(id: String) = db.withTransaction {
         allocationDao.clearPerson(id)
-        db.debts().clearPerson(id)
+        debtDao.clearPerson(id)
         txDao.clearPerson(id)
         peopleDao.delete(id)
     }
 
     suspend fun deleteDebt(id: String) = db.withTransaction {
         txDao.deleteForDebt(id)
-        db.debts().delete(id)
+        debtDao.delete(id)
     }
 
     suspend fun updateAllocation(a: Allocation, personName: String) {
@@ -261,5 +248,6 @@ class FinanceRepository(private val db: AppDatabase) {
             txDao.forAllocation(a.id).forEach { txDao.update(it.copy(personId = pid)) }
         }
     }
-    suspend fun saveCategory(c: CategoryEntity) = dir.insertCategories(listOf(c))
+
+    suspend fun saveCategories(items: List<CategoryEntity>) = dir.insertCategories(items)
 }

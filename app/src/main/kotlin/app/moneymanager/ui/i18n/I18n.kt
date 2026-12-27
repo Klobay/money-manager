@@ -2,6 +2,7 @@ package app.moneymanager.ui.i18n
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,7 +15,6 @@ val LocalArabic = compositionLocalOf { false }
 
 fun appLocale(arabic: Boolean): Locale = if (arabic) Locale.forLanguageTag("ar-DZ-u-nu-latn") else Locale.getDefault()
 
-/** Drop-in replacement for material3 Text that translates known English UI strings when Arabic is on. */
 @Composable
 fun Text(
     text: String,
@@ -24,14 +24,19 @@ fun Text(
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
-    style: TextStyle = LocalTextStyle.current
+    style: TextStyle = LocalTextStyle.current,
+    translate: Boolean = true
 ) {
-    val ar = LocalArabic.current
+    val ar = LocalArabic.current && translate
     androidx.compose.material3.Text(
         text = if (ar) translate(text) else text, modifier = modifier, color = color, textAlign = textAlign,
         overflow = overflow, softWrap = softWrap, maxLines = maxLines, style = style
     )
 }
+
+@Composable
+@ReadOnlyComposable
+fun tr(text: String): String = if (LocalArabic.current) translate(text) else text
 
 private val cache = HashMap<String, String>()
 
@@ -47,6 +52,18 @@ fun translate(s: String): String {
 private fun t(s: String) = translate(s)
 
 private val patterns: List<Pair<Regex, (List<String>) -> String>> = listOf(
+    Regex("left of (.+)") to { g -> "متبقٍ من ${g[1]}" },
+    Regex("of ([\\d].*)") to { g -> "من ${g[1]}" },
+    Regex("([\\d].*) received") to { g -> "تم استلام ${g[1]}" },
+    Regex("([\\d].*) spent") to { g -> "تم صرف ${g[1]}" },
+    Regex("([\\d].*) added") to { g -> "تمت إضافة ${g[1]}" },
+    Regex("([\\d].*) over") to { g -> "تجاوز بمقدار ${g[1]}" },
+    Regex("(\\d+) days left") to { g -> "باقي ${g[1]} يوم" },
+    Regex("([\\d].*) left") to { g -> "متبقٍ ${g[1]}" },
+    Regex("(.+)'s money") to { g -> "مال ${g[1]}" },
+    Regex("(\\d+)% less than before") to { g -> "أقل بنسبة ${g[1]}% من السابق" },
+    Regex("(\\d+)% more than before") to { g -> "أكثر بنسبة ${g[1]}% من السابق" },
+    Regex("Save about (.+) / month") to { g -> "ادخر حوالي ${g[1]} شهريًا" },
     Regex("Remaining: (.+?)\\. This expense is (.+?) more\\. Record it anyway and allow a negative balance\\?") to { g -> "المتبقي: ${g[1]}. هذا المصروف يزيد بمقدار ${g[2]}. هل تريد تسجيله وقبول رصيد سالب؟" },
     Regex("From (.+)") to { g -> "من ${g[1]}" },
     Regex("Spent (.+) of (.+)") to { g -> "المصروف ${g[1]} من ${g[2]}" },
@@ -265,12 +282,83 @@ private val dictionary: Map<String, String> = mapOf(
     "Allocation transfer in" to "تحويل مبلغ وارد", "Debt borrowed" to "دين مقترض", "Debt repayment" to "تسديد دين",
     "Money lent" to "مال مُقرَض", "Loan repayment received" to "استلام تسديد قرض", "Refund" to "استرداد",
     "Goal contribution" to "مساهمة في هدف", "Goal withdrawal" to "سحب من هدف", "Search" to "بحث", "Clear" to "مسح", "Previous " to "السابق",
-    // default categories
     "Groceries" to "البقالة", "Food & Restaurants" to "الطعام والمطاعم", "Drinks & Beverages" to "المشروبات", "Transportation" to "المواصلات",
     "Fuel" to "الوقود", "Shopping" to "التسوق", "Clothing" to "الملابس", "Household" to "المنزل", "Rent" to "الإيجار",
     "Utilities" to "الخدمات", "Electricity" to "الكهرباء", "Water" to "الماء", "Internet & Phone" to "الإنترنت والهاتف",
     "Health" to "الصحة", "Education" to "التعليم", "Entertainment" to "الترفيه", "Gaming" to "الألعاب", "Subscriptions" to "الاشتراكات",
     "Travel" to "السفر", "Gifts" to "الهدايا", "Family" to "العائلة", "Personal Care" to "العناية الشخصية", "Other Expenses" to "مصروفات أخرى",
     "Salary" to "الراتب", "Freelance" to "عمل حر", "Business" to "تجارة", "Gift" to "هدية", "Allowance" to "مصروف جيب",
-    "Investment Income" to "دخل الاستثمار", "Other Income" to "دخل آخر", "Cash" to "نقد", "Bank Account" to "حساب بنكي"
+    "Investment Income" to "دخل الاستثمار", "Other Income" to "دخل آخر", "Cash" to "نقد", "Bank Account" to "حساب بنكي",
+    "No results" to "لا توجد نتائج",
+    "It's mine now" to "أصبح لي",
+    "I still have it" to "ما زال عندي",
+    "No expenses yet" to "لا توجد مصروفات بعد",
+    "Weeks" to "أسابيع",
+    "Months" to "أشهر",
+    "Years" to "سنوات",
+    "A backup is one file with all your records. It isn't encrypted, so keep it somewhere private." to "النسخة الاحتياطية ملف واحد فيه كل سجلاتك. الملف غير مشفّر، فاحفظه في مكان خاص.",
+    "Excel file saved" to "تم حفظ ملف Excel",
+    "Export" to "تصدير",
+    "I paid back" to "سددت",
+    "I got back" to "استرجعت",
+    "Settled" to "مسددة",
+    "Due" to "الاستحقاق",
+    "No due date" to "بدون تاريخ استحقاق",
+    "Purchases" to "مشتريات",
+    "What for?" to "على ماذا؟",
+    "From who?" to "من من؟",
+    "My money" to "مالي",
+    "Save anyway" to "احفظ على أي حال",
+    "Pay from" to "الدفع من",
+    "Done" to "تم",
+    "Type your own" to "اكتب بنفسك",
+    "Close" to "إغلاق",
+    "Tap + to add your first one." to "اضغط + لإضافة أول معاملة.",
+    "Recent" to "الأخيرة",
+    "See All" to "عرض الكل",
+    "Nothing here yet" to "لا يوجد شيء هنا بعد",
+    "Completed and archived allocations appear here." to "تظهر هنا المبالغ المكتملة والمؤرشفة.",
+    "Currencies on Home" to "العملات في الرئيسية",
+    "Pick up to 3. Home always stays." to "اختر حتى 3. الرئيسية تبقى دائمًا.",
+    "Finished allocations" to "المبالغ المنتهية",
+    "Replay welcome" to "إعادة الترحيب",
+    "Undo" to "تراجع",
+    "Goal" to "هدف",
+    "Delete goal?" to "حذف الهدف؟",
+    "The money saved here goes back to your balance." to "المال المدخر هنا يعود إلى رصيدك.",
+    "Laptop" to "حاسوب",
+    "Date" to "التاريخ",
+    "Relationship" to "العلاقة",
+    "Phone" to "الهاتف",
+    "Labels" to "التسميات",
+    "No labels yet" to "لا توجد تسميات بعد",
+    "Labels like Water or Coffee fill an expense in one tap." to "تسميات مثل ماء أو قهوة تملأ المصروف بلمسة واحدة.",
+    "Delete budget?" to "حذف الميزانية؟",
+    "Your transactions stay as they are." to "تبقى معاملاتك كما هي.",
+    "Deleted" to "تم الحذف",
+    "Totals" to "المجاميع",
+    "Spent from others' money" to "صُرف من مال الآخرين",
+    "Held for others now" to "محفوظ للآخرين الآن",
+    "Spent in" to "المصروف في",
+    "Nothing to compare with" to "لا يوجد ما يُقارن به",
+    "Same as the period before" to "مثل الفترة السابقة",
+    "What do you buy often?" to "ماذا تشتري كثيرًا؟",
+    "These become one-tap labels when you add an expense." to "تصبح تسميات بلمسة واحدة عند إضافة مصروف.",
+    "Money from others stays separate" to "مال الآخرين يبقى منفصلًا",
+    "Your brother gives you 6,000 to shop. Spend some and watch what's left." to "أخوك يعطيك 6,000 للتسوق. اصرف منها وشاهد ما يتبقى.",
+    "You're ready" to "أنت جاهز",
+    "Everything stays on this phone. Tap + to add your first one." to "كل شيء يبقى في هذا الهاتف. اضغط + لإضافة أول معاملة.",
+    "Welcome" to "أهلًا بك",
+    "See what's yours, and what you're holding for others." to "اعرف ما هو لك، وما تحتفظ به للآخرين.",
+    "Spend 950 on olives" to "اصرف 950 على الزيتون",
+    "Bus" to "حافلة",
+    "Bread" to "خبز",
+    "Snacks" to "وجبات خفيفة",
+    "Pharmacy" to "صيدلية",
+    "Internet" to "إنترنت",
+    "Gym" to "نادي رياضي",
+    "Your main currency" to "عملتك الرئيسية",
+    "You can still use the others any time." to "يمكنك استخدام العملات الأخرى في أي وقت.",
+    "Pick your color" to "اختر لونك",
+    "Transaction" to "معاملة"
 )

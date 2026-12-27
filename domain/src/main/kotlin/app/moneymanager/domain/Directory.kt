@@ -1,8 +1,8 @@
 package app.moneymanager.domain
 
-data class Person(val id: String, val name: String, val phone: String? = null, val label: String? = null, val notes: String? = null)
+data class Person(val id: String, val name: String, val phone: String? = null, val label: String? = null, val notes: String? = null, val archived: Boolean = false)
 data class Account(val id: String, val name: String, val type: String)
-data class Category(val id: String, val name: String, val kind: String, val icon: String, val colorHex: String)
+data class Category(val id: String, val name: String, val kind: String, val icon: String, val colorHex: String, val archived: Boolean = false)
 
 object DefaultCatalog {
     private fun c(id: String, name: String, kind: String, icon: String, color: String) = Category(id, name, kind, icon, color)

@@ -75,9 +75,9 @@ object Backup {
 
     private fun payload(d: BackupData): Map<String, Any?> = linkedMapOf(
         "people" to d.people, "categories" to d.categories, "accounts" to d.accounts, "notes" to d.notes,
-        "personRecords" to d.personRecords.map { mapOf("id" to it.id, "name" to it.name, "phone" to it.phone, "label" to it.label, "notes" to it.notes) },
+        "personRecords" to d.personRecords.map { mapOf("id" to it.id, "name" to it.name, "phone" to it.phone, "label" to it.label, "notes" to it.notes, "archived" to it.archived) },
         "accountRecords" to d.accountRecords.map { mapOf("id" to it.id, "name" to it.name, "type" to it.type) },
-        "categoryRecords" to d.categoryRecords.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "icon" to it.icon, "colorHex" to it.colorHex) },
+        "categoryRecords" to d.categoryRecords.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "icon" to it.icon, "colorHex" to it.colorHex, "archived" to it.archived) },
         "allocations" to d.allocations.map {
             mapOf(
                 "id" to it.id, "title" to it.title, "originalAmount" to it.originalAmount.toPlainString(), "currency" to it.currency,
@@ -161,9 +161,9 @@ object Backup {
                 )
             },
             rates = rows("rates").map { ExchangeRate(it.req("from"), it.req("to"), it.dec("rate"), LocalDate.parse(it.req("asOf")), it.s("source") ?: "manual") },
-            personRecords = rows("personRecords").map { Person(it.req("id"), it.req("name"), it.s("phone"), it.s("label"), it.s("notes")) },
+            personRecords = rows("personRecords").map { Person(it.req("id"), it.req("name"), it.s("phone"), it.s("label"), it.s("notes"), it.b("archived")) },
             accountRecords = rows("accountRecords").map { Account(it.req("id"), it.req("name"), it.req("type")) },
-            categoryRecords = rows("categoryRecords").map { Category(it.req("id"), it.req("name"), it.req("kind"), it.req("icon"), it.req("colorHex")) }
+            categoryRecords = rows("categoryRecords").map { Category(it.req("id"), it.req("name"), it.req("kind"), it.req("icon"), it.req("colorHex"), it.b("archived")) }
         )
     }
 }

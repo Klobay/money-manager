@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.moneymanager.domain.Money
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -14,14 +16,14 @@ private val Context.store by preferencesDataStore("settings")
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class AppAccent(val label: String) {
-    TEAL("Teal"), BLUE("Blue"), PURPLE("Violet"), ROSE("Rose"), ORANGE("Orange"), GREEN("Green")
+    GREEN("Green"), TEAL("Teal"), BLUE("Blue"), PURPLE("Violet"), ROSE("Rose"), ORANGE("Orange")
 }
 
 enum class AppLanguage { SYSTEM, ENGLISH, ARABIC }
 
 object NavConfig {
     val ids = listOf("transactions", "budgets", "goals", "debts", "people", "reports")
-    val defaultEnabled = listOf("transactions", "budgets", "goals")
+    val defaultEnabled = listOf("transactions", "debts", "reports")
     const val MAX = 3
 
     fun order(csv: String?): List<String> {
@@ -34,6 +36,20 @@ object NavConfig {
         return if (csv == null) defaultEnabled else saved
     }
 }
+
+data class Prefs(
+    val theme: ThemeMode,
+    val accent: AppAccent,
+    val language: AppLanguage,
+    val defaultCurrency: String,
+    val homeCurrency: String,
+    val homeCurrencies: List<String>,
+    val hideBalance: Boolean,
+    val labels: List<String>,
+    val navOrder: List<String>,
+    val navEnabled: List<String>,
+    val onboardingComplete: Boolean
+)
 
 class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
@@ -48,28 +64,27 @@ class SettingsStore(private val context: Context) {
     private val navEnabledKey = stringPreferencesKey("nav_enabled")
     private val onboardingCompleteKey = booleanPreferencesKey("onboarding_complete")
 
-    val theme: Flow<ThemeMode> = context.store.data.map { p -> p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK }
-    val accent: Flow<AppAccent> = context.store.data.map { p -> p[accentKey]?.let { runCatching { AppAccent.valueOf(it) }.getOrNull() } ?: AppAccent.TEAL }
-    val language: Flow<AppLanguage> = context.store.data.map { p -> p[languageKey]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: AppLanguage.SYSTEM }
-    val defaultCurrency: Flow<String> = context.store.data.map { it[currencyKey] ?: "DZD" }
+    val prefs: Flow<Prefs> = context.store.data.map { p ->
+        val currency = p[currencyKey] ?: "DZD"
+        val chosen = p[homeCurrenciesKey]?.split(',')?.filter { it in Money.SUPPORTED }.orEmpty().ifEmpty { Money.SUPPORTED }
+        val homeCurrencies = Money.SUPPORTED.filter { it in chosen || it == currency }
+        Prefs(
+            theme = p[themeKey].toEnum(ThemeMode.DARK),
+            accent = p[accentKey].toEnum(AppAccent.GREEN),
+            language = p[languageKey].toEnum(AppLanguage.SYSTEM),
+            defaultCurrency = currency,
+            homeCurrency = p[homeCurrencyKey]?.takeIf { it in homeCurrencies } ?: currency,
+            homeCurrencies = homeCurrencies,
+            hideBalance = p[hideBalanceKey] ?: false,
+            labels = p[descriptionsKey].orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() },
+            navOrder = NavConfig.order(p[navOrderKey]),
+            navEnabled = NavConfig.enabled(p[navEnabledKey]),
+            onboardingComplete = p[onboardingCompleteKey] ?: false
+        )
+    }.distinctUntilChanged()
 
-    val homeCurrencies: Flow<List<String>> = context.store.data.map { p ->
-        val def = p[currencyKey] ?: "DZD"
-        val saved = p[homeCurrenciesKey]?.split(',')?.filter { it in app.moneymanager.domain.Money.SUPPORTED }.orEmpty()
-        val base = if (saved.isEmpty()) app.moneymanager.domain.Money.SUPPORTED else saved
-        app.moneymanager.domain.Money.SUPPORTED.filter { it in base || it == def }
-    }
-
-    val hideBalance: Flow<Boolean> = context.store.data.map { it[hideBalanceKey] ?: false }
-    val homeCurrency: Flow<String> = context.store.data.map { it[homeCurrencyKey] ?: it[currencyKey] ?: "DZD" }
-
-    val savedDescriptions: Flow<List<String>> = context.store.data.map { p ->
-        p[descriptionsKey].orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-    }
-
-    val navOrder: Flow<List<String>> = context.store.data.map { NavConfig.order(it[navOrderKey]) }
-    val navEnabled: Flow<List<String>> = context.store.data.map { NavConfig.enabled(it[navEnabledKey]) }
-    val onboardingComplete: Flow<Boolean> = context.store.data.map { it[onboardingCompleteKey] ?: false }
+    private inline fun <reified T : Enum<T>> String?.toEnum(fallback: T): T =
+        this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: fallback
 
     suspend fun hasPriorConfiguration(): Boolean {
         val p = context.store.data.first()
