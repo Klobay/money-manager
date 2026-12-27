@@ -13,7 +13,7 @@ class Release(val version: String, val code: Int, val date: LocalDate, val engli
 
 object Updates {
     const val SOURCE = "https://github.com/Klobay/money-manager"
-    const val DOWNLOADS = "$SOURCE/releases"
+    const val DOWNLOADS = "$SOURCE/releases/latest/download/MoneyManager.apk"
     private const val FEED = "https://raw.githubusercontent.com/Klobay/money-manager/main/app/src/main/assets/updates.json"
     private const val LIMIT = 200_000
 

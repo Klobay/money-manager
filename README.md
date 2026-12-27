@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Klobay/money-manager/raw/main/docs/download/MoneyManager.apk"><img src="docs/readme/download.svg" alt="Download the app" height="52"></a>
+  <a href="https://github.com/Klobay/money-manager/releases/latest/download/MoneyManager.apk"><img src="docs/readme/download.svg" alt="Download the app" height="52"></a>
   &nbsp;
   <a href="https://klobay-money-manager.onrender.com/"><img src="docs/readme/website.svg" alt="Open website" height="52"></a>
 </p>
@@ -66,7 +66,7 @@ Six colors with a matching icon and widgets, dark and light themes, English and 
 
 ## Install
 
-1. [Download the APK](https://github.com/Klobay/money-manager/raw/main/docs/download/MoneyManager.apk) on your phone and open it.
+1. [Download the APK](https://github.com/Klobay/money-manager/releases/latest/download/MoneyManager.apk) on your phone and open it.
 2. Allow installs from your browser when Android asks. The app isn't on Google Play, so you may see a warning.
 3. Open it and pick your language, currency and color.
 
