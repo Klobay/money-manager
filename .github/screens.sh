@@ -3,10 +3,12 @@ P=com.merqace.moneymanager
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
-adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
+timeout 260 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
 mkdir -p shots
 adb pull /sdcard/Android/data/$P/files/shots/. shots/ || true
-adb logcat -d -s Walkthrough AndroidRuntime | tail -n 200 > shots/log.txt || true
+adb exec-out screencap -p > shots/zz-last.png || true
+adb shell run-as $P kill -3 $(adb shell pidof $P) || true; sleep 2; adb logcat -d | grep -A60 "\"main\" prio" | tail -90 > shots/stack.txt || true
+adb logcat -d -s Walkthrough AndroidRuntime TestRunner ActivityManager:E | tail -n 200 > shots/log.txt || true
 cp result.txt shots/result.txt
 OK=$(grep -c "^OK" result.txt || true)
 

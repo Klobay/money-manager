@@ -49,6 +49,7 @@ class WalkthroughTest {
     }
 
     private fun step(name: String, action: () -> Unit) {
+        Log.i("Walkthrough", "start $name")
         runCatching { action() }.onFailure {
             failures += "$name: ${it.message?.lineSequence()?.take(4)?.joinToString(" ")}"
             Log.e("Walkthrough", name, it)
