@@ -43,13 +43,17 @@ private val manage = listOf(
     MoreItem("Reports", "reports", R.drawable.ic_stats_chart, Color(0xFF6A5FE0)),
     MoreItem("Categories", "categories", R.drawable.ic_grid, Color(0xFF8A5AE0)),
     MoreItem("Labels", "labels", R.drawable.ic_pricetags, Color(0xFFC98A08)),
-    MoreItem("Finished allocations", "finished", R.drawable.ic_archive, Color(0xFF64708A))
+    MoreItem("Repeating", "repeating", R.drawable.ic_repeat, Color(0xFF0D9488)),
+    MoreItem("Finished", "finished", R.drawable.ic_archive, Color(0xFF64708A))
 )
 
 private val tools = listOf(
+    MoreItem("Notifications", "notices", R.drawable.ic_notifications, Color(0xFFE2453D)),
+    MoreItem("App lock", "lock", R.drawable.ic_lock_closed, Color(0xFF3A6FD8)),
     MoreItem("Export to Excel", "export", R.drawable.ic_download, Color(0xFF1A8F4A)),
     MoreItem("Backup and restore", "backup", R.drawable.ic_cloud_upload, Color(0xFF1A93C4)),
-    MoreItem("Settings", "settings", R.drawable.ic_settings, Color(0xFF7C7C84))
+    MoreItem("Settings", "settings", R.drawable.ic_settings, Color(0xFF7C7C84)),
+    MoreItem("About", "about", R.drawable.ic_information_circle, Color(0xFF30A0A8))
 )
 
 @Composable
@@ -64,7 +68,7 @@ fun AccentDot(accent: AppAccent, selected: Boolean, size: Int, onClick: () -> Un
 }
 
 @Composable
-fun MoreScreen(vm: AppViewModel, prefs: Prefs, onBack: () -> Unit, onReplay: () -> Unit, open: (String) -> Unit) {
+fun MoreScreen(vm: AppViewModel, prefs: Prefs, onBack: () -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     Page("More", onBack = onBack) {
         item(key = "color") {
@@ -86,7 +90,6 @@ fun MoreScreen(vm: AppViewModel, prefs: Prefs, onBack: () -> Unit, onReplay: () 
                 Spacer(Modifier.height(20.dp))
                 Group {
                     tools.forEachIndexed { i, m -> MoreRow(m, i > 0) { open(m.route) } }
-                    MoreRow(MoreItem("Replay welcome", "", R.drawable.ic_play, Color(0xFF30A0A8)), true, onReplay)
                 }
             }
         }
@@ -103,9 +106,9 @@ private fun MoreRow(item: MoreItem, divider: Boolean, onClick: () -> Unit) =
 @Composable
 fun FinishedScreen(vm: AppViewModel, open: (String) -> Unit, onBack: () -> Unit) {
     val items by vm.finished.collectAsStateWithLifecycle()
-    Page("Finished allocations", onBack = onBack) {
+    Page("Finished", onBack = onBack) {
         val list = items ?: return@Page
-        if (list.isEmpty()) item(key = "none") { EmptyNote("Nothing here yet", "Completed and archived allocations appear here.") }
+        if (list.isEmpty()) item(key = "none") { EmptyNote("Nothing here yet", "Money you finished spending or archived shows here.") }
         allocationRows(list, open)
     }
 }

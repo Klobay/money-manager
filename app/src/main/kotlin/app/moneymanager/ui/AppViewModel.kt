@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.moneymanager.MoneyManagerApp
 import app.moneymanager.data.Books
 import app.moneymanager.data.CategoryEntity
-import app.moneymanager.data.FinanceRepository
 import app.moneymanager.data.PersonEntity
 import app.moneymanager.data.SettingsStore
 import app.moneymanager.domain.*
@@ -42,6 +41,10 @@ class HomeState(
     val empty: Boolean
 )
 
+data class ActivityFilter(val month: YearMonth? = null, val personId: String? = null, val categoryId: String? = null) {
+    val on: Boolean get() = month != null || personId != null || categoryId != null
+}
+
 class ActivityState(val days: List<DaySummary>, val hasAny: Boolean)
 
 class DebtView(val debt: Debt, val summary: DebtSummary, val personName: String?, val repayments: List<Transaction>)
@@ -72,7 +75,10 @@ class ReportState(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class AppViewModel(private val repo: FinanceRepository, val settings: SettingsStore) : ViewModel() {
+class AppViewModel(val app: MoneyManagerApp) : ViewModel() {
+    private val repo = app.repository
+    val settings = app.settings
+
     private fun <T> Flow<T>.keep(): StateFlow<T?> =
         flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -95,11 +101,26 @@ class AppViewModel(private val repo: FinanceRepository, val settings: SettingsSt
 
     val search = MutableStateFlow("")
 
-    val activity: StateFlow<ActivityState?> = combine(repo.books, search) { b, q -> b to q }.mapLatest { (b, q) ->
+    val filter = MutableStateFlow(ActivityFilter())
+
+    val activity: StateFlow<ActivityState?> = combine(repo.books, search, filter) { b, q, f -> Triple(b, q, f) }.mapLatest { (b, q, f) ->
         val lookup = Lookup(b.peopleById.mapValues { it.value.name }, b.categoriesById.mapValues { it.value.name })
-        val found = if (q.isBlank()) b.transactions else TxQuery.apply(b.transactions, TxFilter(search = q), lookup)
-        ActivityState(TxQuery.groupByDay(found, b.allocations, if (q.isBlank()) b.allocations else emptyList()), b.transactions.isNotEmpty() || b.allocations.isNotEmpty())
+        val range = f.month?.let { DateRange(it.atDay(1), it.atEndOfMonth()) }
+        val found = if (q.isBlank() && !f.on) b.transactions
+        else TxQuery.apply(b.transactions, TxFilter(range, categoryIds = setOfNotNull(f.categoryId), personIds = setOfNotNull(f.personId), search = q), lookup)
+        val received = if (q.isNotBlank() || f.categoryId != null) emptyList()
+        else b.allocations.filter { (range == null || it.receivedAt.toLocalDate() in range) && (f.personId == null || it.personId == f.personId) }
+        ActivityState(TxQuery.groupByDay(found, b.allocations, received), b.transactions.isNotEmpty() || b.allocations.isNotEmpty())
     }.keep()
+
+    val quickLabels: StateFlow<Map<String, List<String>>> = combine(repo.books, settings.prefs) { b, p ->
+        val since = LocalDate.now().minusDays(120)
+        fun used(type: TxType) = b.transactions.asSequence()
+            .filter { it.type == type && it.date >= since && it.description.length in 1..18 && !it.id.startsWith("repeat-") }
+            .groupBy { it.description.trim().lowercase() }.values.sortedByDescending { it.size }.map { it.first().description.trim() }
+        fun merge(a: List<String>, more: List<String>) = (a + more).distinctBy { it.lowercase() }.take(6)
+        mapOf("EXPENSE" to merge(used(TxType.EXPENSE), p.labels), "INCOME" to merge(used(TxType.INCOME), emptyList()))
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val debts: StateFlow<List<DebtView>?> = repo.books.map { b ->
         val byDebt = b.transactions.filter { it.debtId != null }.groupBy { it.debtId }
@@ -205,6 +226,13 @@ class AppViewModel(private val repo: FinanceRepository, val settings: SettingsSt
 
     fun deleteGoal(id: String) = viewModelScope.launch { repo.deleteGoal(id) }
 
+    fun saveRecurring(r: Recurring) = viewModelScope.launch {
+        repo.saveRecurring(r)
+        app.refreshDay()
+    }
+
+    fun deleteRecurring(id: String) = viewModelScope.launch { repo.deleteRecurring(id) }
+
     fun savePerson(p: PersonEntity) = viewModelScope.launch { repo.savePerson(p) }
 
     fun deletePerson(id: String) = viewModelScope.launch { repo.deletePerson(id) }
@@ -230,7 +258,7 @@ class AppViewModel(private val repo: FinanceRepository, val settings: SettingsSt
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as MoneyManagerApp
-                AppViewModel(app.repository, app.settings)
+                AppViewModel(app)
             }
         }
     }

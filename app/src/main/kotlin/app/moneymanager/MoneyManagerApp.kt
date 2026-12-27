@@ -4,12 +4,24 @@ import android.app.Application
 import androidx.room.Room
 import app.moneymanager.data.AppDatabase
 import app.moneymanager.data.FinanceRepository
+import app.moneymanager.data.Migration1To2
+import app.moneymanager.data.Prefs
 import app.moneymanager.data.SettingsStore
+import app.moneymanager.lock.AppLock
+import app.moneymanager.widget.Widgets
+import app.moneymanager.work.DailyTasks
+import app.moneymanager.work.Notices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MoneyManagerApp : Application() {
@@ -21,12 +33,25 @@ class MoneyManagerApp : Application() {
     lateinit var settings: SettingsStore
         private set
 
+    lateinit var notices: Notices
+        private set
+
+    lateinit var lock: AppLock
+        private set
+
+    lateinit var prefs: StateFlow<Prefs?>
+        private set
+
     val ready = MutableStateFlow(false)
 
     override fun onCreate() {
         super.onCreate()
-        repository = FinanceRepository(Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").build(), scope)
+        val db = Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").addMigrations(Migration1To2).build()
+        repository = FinanceRepository(db, scope)
         settings = SettingsStore(this)
+        notices = Notices(this, settings)
+        lock = AppLock(settings)
+        prefs = settings.prefs.stateIn(scope, SharingStarted.Eagerly, null)
         scope.launch(Dispatchers.IO) {
             try {
                 repository.ensureDefaults()
@@ -36,6 +61,26 @@ class MoneyManagerApp : Application() {
             } finally {
                 ready.value = true
             }
+            DailyTasks.schedule(this@MoneyManagerApp)
+        }
+        scope.launch {
+            ready.first { it }
+            combine(repository.books, settings.prefs) { b, p -> b to p }.collectLatest { (b, p) ->
+                kotlinx.coroutines.delay(400)
+                Widgets.refresh(this@MoneyManagerApp, b, p)
+                notices.budgets(b, p)
+            }
+        }
+        scope.launch {
+            var first = true
+            settings.prefs.distinctUntilChangedBy { it.remindDaily to it.dailyHour }.collectLatest {
+                if (!first) DailyTasks.scheduleEvening(this@MoneyManagerApp, it)
+                first = false
+            }
         }
     }
+
+    fun background(block: suspend () -> Unit) = scope.launch(Dispatchers.IO) { block() }
+
+    fun refreshDay() = background { DailyTasks.run(this) }
 }

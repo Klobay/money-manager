@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_balance">الرصيد</string>
+    <string name="widget_add">إضافة سريعة</string>
+    <string name="widget_held">محفوظ للآخرين</string>
+</resources>

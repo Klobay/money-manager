@@ -29,7 +29,8 @@ data class Books(
     val budgets: List<Budget> = emptyList(),
     val goals: List<Goal> = emptyList(),
     val people: List<PersonEntity> = emptyList(),
-    val categories: List<CategoryEntity> = emptyList()
+    val categories: List<CategoryEntity> = emptyList(),
+    val recurring: List<Recurring> = emptyList()
 ) {
     val summaries: Map<String, AllocationSummary> = AllocationEngine.summarizeAll(allocations, transactions)
     val peopleById: Map<String, PersonEntity> = people.associateBy { it.id }
@@ -43,6 +44,7 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
     private val peopleDao = db.people()
     private val debtDao = db.debts()
     private val dir = db.directory()
+    private val recurringDao = db.recurring()
 
     private val records = combine(
         allocationDao.observeAll().map { l -> l.map { it.toDomain() } },
@@ -52,11 +54,12 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
 
     private val plans = combine(
         dir.observeBudgets().map { l -> l.map { it.toDomain() } },
-        dir.observeGoals().map { l -> l.map { it.toDomain() } }
-    ) { b, g -> b to g }
+        dir.observeGoals().map { l -> l.map { it.toDomain() } },
+        recurringDao.observeAll().map { l -> l.map { it.toDomain() } }
+    ) { b, g, r -> Triple(b, g, r) }
 
-    val books: SharedFlow<Books> = combine(records, plans, peopleDao.observeAll(), dir.observeAllCategories()) { (a, t, d), (b, g), p, c ->
-        Books(a, t, d, b, g, p, c)
+    val books: SharedFlow<Books> = combine(records, plans, peopleDao.observeAll(), dir.observeAllCategories()) { (a, t, d), (b, g, r), p, c ->
+        Books(a, t, d, b, g, p, c, r)
     }.flowOn(Dispatchers.Default).shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     suspend fun ensureDefaults() {
@@ -89,9 +92,15 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             budgets = dir.budgets().map { it.toDomain() }, rates = dir.rates().map { it.toDomain() },
             personRecords = people.map { Person(it.id, it.name, it.phone, it.label, it.notes, it.archived) },
             categoryRecords = cats.map { Category(it.id, it.name, it.kind, it.icon, it.colorHex, it.archived) },
-            accountRecords = accs.map { Account(it.id, it.name, it.type) }
+            accountRecords = accs.map { Account(it.id, it.name, it.type) },
+            recurring = recurringDao.all().map { it.toDomain() }
         )
     }
+
+    suspend fun snapshotBooks() = Books(
+        dir.allocations().map { it.toDomain() }, txDao.all().map { it.toDomain() }, dir.debts().map { it.toDomain() }, dir.liveBudgets().map { it.toDomain() },
+        dir.goals().map { it.toDomain() }, peopleDao.all().filter { !it.archived }, dir.categories(), recurringDao.all().map { it.toDomain() }
+    )
 
     suspend fun hasUserData(): Boolean = dir.hasUserData()
 
@@ -109,6 +118,7 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             dir.clearPeople()
             dir.clearCategories()
             dir.clearAccounts()
+            recurringDao.clear()
             val peopleRecords = d.personRecords.ifEmpty { d.people.map { (id, name) -> Person(id, name) } }
             val catRecords = d.categoryRecords.ifEmpty { d.categories.map { (id, name) -> Category(id, name, "EXPENSE", "category", "#64748B") } }
             val accRecords = d.accountRecords.ifEmpty { d.accounts.map { (id, name) -> Account(id, name, "OTHER") } }
@@ -122,6 +132,7 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             dir.insertRates(d.rates.map { it.toEntity() })
             dir.insertNotes(d.notes.map { (k, v) -> NoteEntity(k, v) })
             dir.insertTransactions(d.transactions.map { it.toEntity() })
+            recurringDao.save(d.recurring.map { it.toEntity() })
         }
     }
 
@@ -225,6 +236,21 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
     suspend fun deleteGoal(id: String) = db.withTransaction {
         txDao.deleteForGoal(id)
         dir.deleteGoal(id)
+    }
+
+    suspend fun saveRecurring(r: Recurring) = recurringDao.save(listOf(r.toEntity()))
+
+    suspend fun deleteRecurring(id: String) = recurringDao.delete(id)
+
+    suspend fun postRecurring(today: LocalDate): List<Transaction> = db.withTransaction {
+        val posted = ArrayList<Transaction>()
+        for (rule in recurringDao.all().map { it.toDomain() }) {
+            val dates = RecurringEngine.due(rule, today)
+            if (dates.isEmpty()) continue
+            dates.forEach { date -> RecurringEngine.entry(rule, date).let { if (txDao.insert(it.toEntity()) != -1L) posted += it } }
+            recurringDao.save(listOf(RecurringEngine.advance(rule, dates).toEntity()))
+        }
+        posted
     }
 
     suspend fun savePerson(p: PersonEntity) = dir.insertPeople(listOf(p))

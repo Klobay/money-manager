@@ -2,14 +2,16 @@ package app.moneymanager.data
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         PersonEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class,
         AllocationEntity::class, DebtEntity::class, BudgetEntity::class, GoalEntity::class,
-        NoteEntity::class, ExchangeRateEntity::class
+        NoteEntity::class, ExchangeRateEntity::class, RecurringEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -18,4 +20,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun people(): PersonDao
     abstract fun debts(): DebtDao
     abstract fun directory(): DirectoryDao
+    abstract fun recurring(): RecurringDao
+}
+
+val Migration1To2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `recurring` (`id` TEXT NOT NULL, `type` TEXT NOT NULL, `amount` TEXT NOT NULL, `currency` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, `categoryId` TEXT, `every` TEXT NOT NULL, `start` TEXT NOT NULL, `next` TEXT NOT NULL, " +
+                "`paused` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
 }

@@ -139,6 +139,7 @@ interface DirectoryDao {
     @Query("SELECT * FROM categories ORDER BY sortOrder, name") suspend fun categories(): List<CategoryEntity>
     @Query("SELECT * FROM accounts ORDER BY sortOrder, name") suspend fun accounts(): List<AccountEntity>
     @Query("SELECT * FROM debts") suspend fun debts(): List<DebtEntity>
+    @Query("SELECT * FROM budgets WHERE archived = 0") suspend fun liveBudgets(): List<BudgetEntity>
     @Query("SELECT * FROM budgets") suspend fun budgets(): List<BudgetEntity>
     @Query("SELECT * FROM goals") suspend fun goals(): List<GoalEntity>
     @Query("SELECT * FROM notes") suspend fun notes(): List<NoteEntity>
@@ -172,4 +173,22 @@ interface DirectoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRates(items: List<ExchangeRateEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAllocations(items: List<AllocationEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTransactions(items: List<TransactionEntity>)
+}
+
+@Dao
+interface RecurringDao {
+    @Query("SELECT * FROM recurring ORDER BY next, id")
+    fun observeAll(): Flow<List<RecurringEntity>>
+
+    @Query("SELECT * FROM recurring")
+    suspend fun all(): List<RecurringEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(items: List<RecurringEntity>)
+
+    @Query("DELETE FROM recurring WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM recurring")
+    suspend fun clear()
 }

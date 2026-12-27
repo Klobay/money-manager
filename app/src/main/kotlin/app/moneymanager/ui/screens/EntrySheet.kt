@@ -1,5 +1,7 @@
 package app.moneymanager.ui.screens
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -85,6 +87,7 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
     val overlays = LocalOverlays.current
     val arabic = LocalArabic.current
     val books by vm.books.collectAsStateWithLifecycle()
+    val quick by vm.quickLabels.collectAsStateWithLifecycle()
     val id = rememberSaveable { edit?.id ?: UUID.randomUUID().toString() }
     var raw by rememberSaveable { mutableStateOf(edit?.amount?.stripTrailingZeros()?.toPlainString().orEmpty()) }
     var description by rememberSaveable { mutableStateOf(edit?.description.orEmpty()) }
@@ -181,22 +184,34 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
             AmountLine(raw, mode, shownCurrency, fixed = source != null || edit != null) {
                 currency = Money.SUPPORTED[(Money.SUPPORTED.indexOf(currency) + 1) % Money.SUPPORTED.size]
             }
-            Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.TopCenter) {
-                if (left != null) Text(
-                    if (over) "${Money.format(left.abs(), shownCurrency)} over" else "${Money.format(left, shownCurrency)} left",
-                    style = Type.small, color = if (over) colors.negative else colors.dim
-                )
+            Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.TopCenter) {
+                if (mode == EntryMode.EXPENSE) Row(
+                    Modifier.height(36.dp).tap { panel = Panel.SOURCE }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val tint = if (over) colors.negative else colors.dim
+                    RawText(source?.title ?: tr("My money"), style = Type.small, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (left != null) {
+                        RawText("·", style = Type.small, color = tint)
+                        Text(if (over) "${Money.format(left.abs(), shownCurrency)} over" else "${Money.format(left, shownCurrency)} left", style = Type.small, color = tint, maxLines = 1)
+                    }
+                    Glyph(R.drawable.ic_chevron_down_outline, tint, size = 12.dp)
+                }
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            if (mode != EntryMode.RECEIVED) QuickLabels(description, category?.name, quick[categoryKind].orEmpty(), { panel = Panel.LABEL }) { l ->
+                if (l == description) {
+                    description = ""
+                    categoryId = null
+                } else {
+                    description = l
+                    categoryId = vm.categoryFor(l, categoryKind)
+                }
+            }
+            else Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                 when {
                     funding -> Unit
-                    mode == EntryMode.RECEIVED -> {
+                    else -> {
                         OptionPill(description.ifBlank { null }, "What for?") { panel = Panel.PURPOSE }
                         OptionPill(person.ifBlank { null }, "From who?") { panel = Panel.PERSON }
-                    }
-                    else -> {
-                        OptionPill(description.ifBlank { null } ?: category?.let { tr(it.name) }, "Label") { panel = Panel.LABEL }
-                        if (mode == EntryMode.EXPENSE) OptionPill(source?.title ?: tr("My money"), "My money") { panel = Panel.SOURCE }
                     }
                 }
             }
@@ -278,6 +293,17 @@ private fun AmountLine(raw: String, mode: EntryMode, currency: String, fixed: Bo
                 if (!fixed) Glyph(R.drawable.ic_chevron_down_outline, colors.dim, Modifier.padding(start = 3.dp), size = 13.dp)
             }
         }
+    }
+}
+
+@Composable
+private fun QuickLabels(chosen: String, category: String?, labels: List<String>, onMore: () -> Unit, onPick: (String) -> Unit) {
+    val own = chosen.ifBlank { null }?.takeIf { it !in labels }
+    LazyRow(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        if (own != null) item(key = "own") { Choice(own, true, translate = false, onClick = onMore) }
+        else if (chosen.isBlank() && category != null) item(key = "category") { Choice(category, true, onClick = onMore) }
+        items(labels, key = { "l-$it" }) { l -> Choice(l, l == chosen, translate = l in StarterLabels) { onPick(l) } }
+        item(key = "more") { Choice(if (labels.isEmpty() && own == null && category == null) "Label" else "More", false, onClick = onMore) }
     }
 }
 
@@ -367,7 +393,7 @@ private fun LabelPanel(
 private fun SourcePanel(allocations: List<Allocation>, left: (String) -> BigDecimal, selected: String?, onPick: (String?) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp)) {
         item { Group(container = colors.fill) { ListRow("My money", minHeight = 56.dp, trailing = if (selected == null) ({ Tick() }) else null) { onPick(null) } } }
-        if (allocations.isNotEmpty()) item { Text("Allocations", style = Type.bodyStrong, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp)) }
+        if (allocations.isNotEmpty()) item { Text("Held for others", style = Type.bodyStrong, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp)) }
         itemsIndexed(allocations, key = { _, a -> a.id }) { i, a ->
             ListRow(
                 a.title, Modifier.clip(groupShape(i == 0, i == allocations.lastIndex)).background(colors.fill), value = shortMoney(left(a.id), a.currency), valueColor = colors.dim,

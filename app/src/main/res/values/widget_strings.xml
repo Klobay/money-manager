@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_balance">Balance</string>
+    <string name="widget_add">Quick add</string>
+    <string name="widget_held">Held for others</string>
+</resources>

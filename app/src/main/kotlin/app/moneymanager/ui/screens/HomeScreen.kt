@@ -53,7 +53,7 @@ fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll:
         if (home == null) return@Page
         if (home.empty) item(key = "empty") { EmptyNote("Nothing here yet", "Tap + to add your first one.") }
         if (home.allocations.isNotEmpty()) {
-            item(key = "allocations", contentType = "section") { SectionTitle("Allocations") }
+            item(key = "allocations", contentType = "section") { SectionTitle("Held for others") }
             allocationRows(home.allocations, open)
         }
         if (home.recent.isNotEmpty()) {
@@ -69,13 +69,16 @@ fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll:
 
 @Composable
 private fun BalanceCard(vm: AppViewModel, prefs: Prefs, home: HomeState?) {
-    val brand = colors.brand
     val currency = prefs.homeCurrency
     val muted = Color.White.copy(alpha = 0.86f)
-    Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).brandCard(brand.card, brand.cardGlow, brand.cardShade)) {
+    val covered = LocalOverlays.current.sheet != null
+    fun CurrencyTotals.here() = this[currency] ?: BigDecimal.ZERO
+    val income = home?.income?.here()
+    val spent = home?.spent?.here()
+    GlowCard(colors.brand, !covered, currency, income, spent, Modifier.padding(top = 6.dp)) {
         Text("My balance", style = Type.small.copy(fontWeight = Type.bodyMedium.fontWeight), color = muted, modifier = Modifier.padding(start = 20.dp, top = 20.dp))
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 2.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            val shown = shortMoney(home?.available?.get(currency) ?: BigDecimal.ZERO, currency)
+            val shown = shortMoney(home?.available?.here() ?: BigDecimal.ZERO, currency)
             RollingText(shown.trimStart('\u200E'), Type.hero.fit(shown, 9), Color.White)
             Row(
                 Modifier.height(44.dp).tap(prefs.homeCurrencies.size > 1) {
@@ -91,18 +94,18 @@ private fun BalanceCard(vm: AppViewModel, prefs: Prefs, home: HomeState?) {
                 if (prefs.hideBalance) R.drawable.ic_eye_off_outline else R.drawable.ic_eye_outline, if (prefs.hideBalance) "Show" else "Hide", color = muted, size = 24.dp
             ) { vm.edit { setHideBalance(!prefs.hideBalance) } }
         }
-        Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.46f)).padding(start = 20.dp, end = 20.dp, top = 13.dp, bottom = 15.dp)) {
-            MonthFigure("Income", signedMoney(home?.income?.get(currency) ?: BigDecimal.ZERO, false, currency), Color(0xFF4ADE74), Modifier.weight(1f))
-            MonthFigure("Spent", signedMoney(home?.spent?.get(currency) ?: BigDecimal.ZERO, true, currency), Color(0xFFFF8D84), Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MonthFigure("Income", signedMoney(income ?: BigDecimal.ZERO, false, currency), Color(0xFF4ADE74), Modifier.weight(1f))
+            MonthFigure("Spent", signedMoney(spent ?: BigDecimal.ZERO, true, currency), Color(0xFFFF8D84), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun MonthFigure(label: String, value: String, tint: Color, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = Type.small, color = Color.White.copy(alpha = 0.8f))
-        RawText(value, style = Type.headline.copy(fontSize = Type.title.fontSize), color = tint, maxLines = 1)
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.34f)).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)) {
+        Text(label, style = Type.small, color = Color.White.copy(alpha = 0.82f))
+        RawText(value, style = Type.headline.copy(fontSize = Type.title.fontSize * 0.92f).fit(value, 11), color = tint, maxLines = 1)
     }
 }
 

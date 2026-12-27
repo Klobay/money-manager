@@ -209,8 +209,8 @@ fun MonthGrid(start: LocalDate, selected: LocalDate?, modifier: Modifier = Modif
                 "${month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)} ${month.year}", style = Type.headline,
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
-            GlyphButton(R.drawable.ic_chevron_back_outline, "Previous", size = 22.dp) { month = month.minusMonths(1) }
-            GlyphButton(R.drawable.ic_chevron_forward_outline, "Next", size = 22.dp) { month = month.plusMonths(1) }
+            GlyphButton(R.drawable.ic_chevron_back_outline, "Previous", size = 22.dp, mirror = true) { month = month.minusMonths(1) }
+            GlyphButton(R.drawable.ic_chevron_forward_outline, "Next", size = 22.dp, mirror = true) { month = month.plusMonths(1) }
         }
         val lead = month.atDay(1).dayOfWeek.value - 1
         val cells = lead + month.lengthOfMonth()

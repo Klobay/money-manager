@@ -13,8 +13,8 @@ android {
         applicationId = "com.merqace.moneymanager"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.0.0"
+        versionCode = 31
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,6 +46,8 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    sourceSets { getByName("androidTest").assets.srcDir("$projectDir/schemas") }
 }
 
 kotlin {
@@ -71,6 +73,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("dev.chrisbanes.haze:haze:1.3.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.01.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

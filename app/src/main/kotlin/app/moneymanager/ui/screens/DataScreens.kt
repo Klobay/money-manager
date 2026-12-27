@@ -1,5 +1,12 @@
 package app.moneymanager.ui.screens
 
+import android.content.Intent
+import app.moneymanager.data.Prefs
+import app.moneymanager.ui.i18n.tr
+import app.moneymanager.work.AutoBackup
+import app.moneymanager.work.DailyTasks
+import java.time.Instant
+import java.time.ZoneId
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,7 +45,7 @@ private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsh
 private val sections = listOf(
     ReportSection.SUMMARY to "Summary",
     ReportSection.TRANSACTIONS to "Transactions",
-    ReportSection.ALLOCATIONS to "Allocations and their expenses",
+    ReportSection.ALLOCATIONS to "Money held for others",
     ReportSection.DEBTS to "Debts and repayments",
     ReportSection.CATEGORY_SUMMARY to "Category summary"
 )
@@ -105,7 +112,7 @@ fun ExportScreen(vm: AppViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun BackupScreen(vm: AppViewModel, prefs: Prefs, onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val overlays = LocalOverlays.current
@@ -136,12 +143,42 @@ fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
         }
     }
+    var working by remember { mutableStateOf(false) }
+    fun backUp(folder: String) {
+        working = true
+        scope.launch {
+            val done = withContext(Dispatchers.IO) { DailyTasks.backUp(vm.app, folder) }
+            working = false
+            overlays.toast(if (done) "Backup saved." else "Nothing was saved")
+        }
+    }
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            vm.edit { setBackupFolder(uri.toString()) }
+            backUp(uri.toString())
+        }
+    }
     Page("Backup and restore", onBack = onBack) {
         item(key = "backup") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("A backup is one file with all your records. It isn't encrypted, so keep it somewhere private.", color = colors.dim, modifier = Modifier.padding(horizontal = 4.dp))
                 PrimaryButton("Export backup", Modifier.fillMaxWidth().padding(top = 8.dp)) { exporter.launch("MoneyManager_Backup_${LocalDate.now()}.json") }
                 SecondaryButton("Restore from backup", Modifier.fillMaxWidth()) { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                val folder = prefs.backupFolder
+                Group(Modifier.padding(top = 16.dp)) {
+                    SwitchRow("Automatic backup", folder != null, subtitle = "Once a day, keeps the last 14") { on -> if (on) chooser.launch(null) else vm.edit { setBackupFolder(null) } }
+                    if (folder != null) {
+                        ListRow("Folder", value = AutoBackup.folderName(folder), valueColor = colors.dim, divider = true, dividerInset = 16.dp, minHeight = 54.dp, titleStyle = Type.body) { chooser.launch(null) }
+                        ListRow(
+                            "Last backup", value = if (prefs.lastBackup == 0L) tr("None") else dayLabel(Instant.ofEpochMilli(prefs.lastBackup).atZone(ZoneId.systemDefault()).toLocalDate()),
+                            valueColor = colors.dim, divider = true, dividerInset = 16.dp, minHeight = 54.dp, titleStyle = Type.body
+                        )
+                        ListRow(if (working) "Saving…" else "Back up now", titleColor = colors.accent, divider = true, dividerInset = 16.dp, minHeight = 54.dp, titleStyle = Type.body) { if (!working) backUp(folder) }
+                    }
+                }
+                if (prefs.backupFailed) Text("The last backup failed. Choose the folder again.", color = colors.negative, modifier = Modifier.padding(horizontal = 4.dp))
+                Text("A folder on this phone is lost if the phone is lost. Now and then, use Export backup and save it to Google Drive or send it to yourself.", style = Type.small, color = colors.dim, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }

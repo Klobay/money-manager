@@ -66,9 +66,11 @@ class Overlays(private val scope: CoroutineScope) {
     }
 
     fun dismiss() {
+        if (sheet == null) return
+        val leaving = sheetId
         scope.launch {
             progress.animateTo(0f, tween(360, easing = Smooth))
-            sheet = null
+            if (sheetId == leaving) sheet = null
         }
     }
 

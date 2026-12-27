@@ -63,3 +63,11 @@ fun ExchangeRateEntity.toDomain() = app.moneymanager.domain.ExchangeRate(fromCur
 fun app.moneymanager.domain.ExchangeRate.toEntity() = ExchangeRateEntity("$from-$to-$asOf", from, to, rate.toPlainString(), asOf.toString(), source)
 
 fun app.moneymanager.domain.Category.toEntity(order: Int) = CategoryEntity(id, name, kind, icon, colorHex, order, archived)
+
+fun RecurringEntity.toDomain() = app.moneymanager.domain.Recurring(
+    id, app.moneymanager.domain.TxType.valueOf(type), BigDecimal(amount), currency, description, categoryId,
+    app.moneymanager.domain.RepeatEvery.valueOf(every), java.time.LocalDate.parse(start), java.time.LocalDate.parse(next), paused
+)
+
+fun app.moneymanager.domain.Recurring.toEntity() =
+    RecurringEntity(id, type.name, amount.toPlainString(), currency, description, categoryId, every.name, start.toString(), next.toString(), paused)

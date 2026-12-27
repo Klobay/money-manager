@@ -127,3 +127,17 @@ data class ExchangeRateEntity(
     val asOf: String,
     val source: String = "manual"
 )
+
+@Entity(tableName = "recurring")
+data class RecurringEntity(
+    @PrimaryKey val id: String,
+    val type: String,
+    val amount: String,
+    val currency: String,
+    val description: String,
+    val categoryId: String?,
+    val every: String,
+    val start: String,
+    val next: String,
+    val paused: Boolean
+)

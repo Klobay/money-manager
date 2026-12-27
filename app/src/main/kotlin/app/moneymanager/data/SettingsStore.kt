@@ -3,7 +3,10 @@ package app.moneymanager.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.moneymanager.domain.Money
 import kotlinx.coroutines.flow.Flow
@@ -48,8 +51,24 @@ data class Prefs(
     val labels: List<String>,
     val navOrder: List<String>,
     val navEnabled: List<String>,
-    val onboardingComplete: Boolean
-)
+    val onboardingComplete: Boolean,
+    val remindDebts: Boolean,
+    val remindRepeats: Boolean,
+    val remindBudgets: Boolean,
+    val remindDaily: Boolean,
+    val dailyHour: Int,
+    val lock: Boolean,
+    val fingerprint: Boolean,
+    val lockAfter: Int,
+    val outsideAmounts: Boolean,
+    val backupFolder: String?,
+    val lastBackup: Long,
+    val backupFailed: Boolean
+) {
+    val showOutside: Boolean get() = !hideBalance && (!lock || outsideAmounts)
+}
+
+class PinRecord(val salt: String, val hash: String, val misses: Int, val blockedUntil: Long)
 
 class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
@@ -63,6 +82,22 @@ class SettingsStore(private val context: Context) {
     private val navOrderKey = stringPreferencesKey("nav_order")
     private val navEnabledKey = stringPreferencesKey("nav_enabled")
     private val onboardingCompleteKey = booleanPreferencesKey("onboarding_complete")
+    private val remindDebtsKey = booleanPreferencesKey("remind_debts")
+    private val remindRepeatsKey = booleanPreferencesKey("remind_repeats")
+    private val remindBudgetsKey = booleanPreferencesKey("remind_budgets")
+    private val remindDailyKey = booleanPreferencesKey("remind_daily")
+    private val dailyHourKey = intPreferencesKey("daily_hour")
+    private val pinSaltKey = stringPreferencesKey("pin_salt")
+    private val pinHashKey = stringPreferencesKey("pin_hash")
+    private val pinMissesKey = intPreferencesKey("pin_misses")
+    private val pinBlockedKey = longPreferencesKey("pin_blocked_until")
+    private val fingerprintKey = booleanPreferencesKey("fingerprint")
+    private val lockAfterKey = intPreferencesKey("lock_after")
+    private val outsideAmountsKey = booleanPreferencesKey("outside_amounts")
+    private val backupFolderKey = stringPreferencesKey("backup_folder")
+    private val lastBackupKey = longPreferencesKey("last_backup")
+    private val backupFailedKey = booleanPreferencesKey("backup_failed")
+    private val sentKey = stringSetPreferencesKey("sent_notices")
 
     val prefs: Flow<Prefs> = context.store.data.map { p ->
         val currency = p[currencyKey] ?: "DZD"
@@ -79,7 +114,19 @@ class SettingsStore(private val context: Context) {
             labels = p[descriptionsKey].orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() },
             navOrder = NavConfig.order(p[navOrderKey]),
             navEnabled = NavConfig.enabled(p[navEnabledKey]),
-            onboardingComplete = p[onboardingCompleteKey] ?: false
+            onboardingComplete = p[onboardingCompleteKey] ?: false,
+            remindDebts = p[remindDebtsKey] ?: true,
+            remindRepeats = p[remindRepeatsKey] ?: true,
+            remindBudgets = p[remindBudgetsKey] ?: true,
+            remindDaily = p[remindDailyKey] ?: false,
+            dailyHour = p[dailyHourKey] ?: 21,
+            lock = p[pinHashKey] != null,
+            fingerprint = p[fingerprintKey] ?: false,
+            lockAfter = p[lockAfterKey] ?: 0,
+            outsideAmounts = p[outsideAmountsKey] ?: false,
+            backupFolder = p[backupFolderKey],
+            lastBackup = p[lastBackupKey] ?: 0L,
+            backupFailed = p[backupFailedKey] ?: false
         )
     }.distinctUntilChanged()
 
@@ -102,6 +149,68 @@ class SettingsStore(private val context: Context) {
             it[navOrderKey] = order.joinToString(",")
             it[navEnabledKey] = enabled.joinToString(",")
         }
+    }
+
+    suspend fun setRemindDebts(v: Boolean) { context.store.edit { it[remindDebtsKey] = v } }
+    suspend fun setRemindRepeats(v: Boolean) { context.store.edit { it[remindRepeatsKey] = v } }
+    suspend fun setRemindBudgets(v: Boolean) { context.store.edit { it[remindBudgetsKey] = v } }
+    suspend fun setRemindDaily(v: Boolean) { context.store.edit { it[remindDailyKey] = v } }
+    suspend fun setDailyHour(hour: Int) { context.store.edit { it[dailyHourKey] = hour } }
+    suspend fun setFingerprint(v: Boolean) { context.store.edit { it[fingerprintKey] = v } }
+    suspend fun setLockAfter(seconds: Int) { context.store.edit { it[lockAfterKey] = seconds } }
+    suspend fun setOutsideAmounts(v: Boolean) { context.store.edit { it[outsideAmountsKey] = v } }
+
+    suspend fun pin(): PinRecord? {
+        val p = context.store.data.first()
+        return PinRecord(p[pinSaltKey] ?: return null, p[pinHashKey] ?: return null, p[pinMissesKey] ?: 0, p[pinBlockedKey] ?: 0L)
+    }
+
+    suspend fun setPin(salt: String, hash: String) {
+        context.store.edit {
+            it[pinSaltKey] = salt
+            it[pinHashKey] = hash
+            it.remove(pinMissesKey)
+            it.remove(pinBlockedKey)
+        }
+    }
+
+    suspend fun setPinMisses(misses: Int, blockedUntil: Long) {
+        context.store.edit {
+            it[pinMissesKey] = misses
+            it[pinBlockedKey] = blockedUntil
+        }
+    }
+
+    suspend fun clearPin() {
+        context.store.edit { p -> listOf(pinSaltKey, pinHashKey, pinMissesKey, pinBlockedKey, fingerprintKey, outsideAmountsKey).forEach { p.remove(it) } }
+    }
+
+    suspend fun setBackupFolder(uri: String?) {
+        context.store.edit {
+            if (uri == null) it.remove(backupFolderKey) else it[backupFolderKey] = uri
+            it[backupFailedKey] = false
+        }
+    }
+
+    suspend fun setBackupResult(at: Long?) {
+        context.store.edit {
+            if (at != null) it[lastBackupKey] = at
+            it[backupFailedKey] = at == null
+        }
+    }
+
+    suspend fun claimNotice(key: String): Boolean {
+        var fresh = false
+        context.store.edit {
+            val sent = it[sentKey].orEmpty()
+            fresh = key !in sent
+            if (fresh) it[sentKey] = sent + key
+        }
+        return fresh
+    }
+
+    suspend fun keepNotices(live: Set<String>) {
+        context.store.edit { p -> p[sentKey]?.let { sent -> p[sentKey] = sent.filterTo(HashSet()) { it in live } } }
     }
 
     suspend fun setSavedDescriptions(list: List<String>) { context.store.edit { it[descriptionsKey] = list.joinToString("\n") } }

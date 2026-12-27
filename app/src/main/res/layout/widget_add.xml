@@ -1,0 +1,17 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="locale">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_bg_green" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingHorizontal="8dp">
+        <LinearLayout android:id="@+id/add_expense" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <ImageView android:id="@+id/add_expense_icon" android:layout_width="36dp" android:layout_height="36dp" android:padding="8dp" android:background="@drawable/widget_circle" android:src="@drawable/ic_arrow_up_outline" android:tint="#FFFF8D84" android:contentDescription="@null" />
+            <TextView android:id="@+id/add_expense_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#E6FFFFFF" android:textSize="11sp" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/add_income" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <ImageView android:id="@+id/add_income_icon" android:layout_width="36dp" android:layout_height="36dp" android:padding="8dp" android:background="@drawable/widget_circle" android:src="@drawable/ic_arrow_down_outline" android:tint="#FF4ADE74" android:contentDescription="@null" />
+            <TextView android:id="@+id/add_income_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#E6FFFFFF" android:textSize="11sp" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/add_received" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+            <ImageView android:id="@+id/add_received_icon" android:layout_width="36dp" android:layout_height="36dp" android:padding="8dp" android:background="@drawable/widget_circle" android:src="@drawable/ic_people" android:tint="#FF4ADE74" android:contentDescription="@null" />
+            <TextView android:id="@+id/add_received_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#E6FFFFFF" android:textSize="11sp" android:layout_marginTop="3dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

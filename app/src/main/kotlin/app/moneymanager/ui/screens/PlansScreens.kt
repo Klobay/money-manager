@@ -32,14 +32,14 @@ import androidx.compose.material3.Text as RawText
 fun BudgetsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
     val state by vm.budgets.collectAsStateWithLifecycle()
     val overlays = LocalOverlays.current
-    Page("Budgets", onBack = onBack, trailing = { GlyphButton(R.drawable.ic_add_outline, "New budget", size = 30.dp) { overlays.show { NewBudgetSheet(vm, prefs) } } }) {
+    Page("Budgets", onBack = onBack, trailing = { GlyphButton(R.drawable.ic_add_outline, "New budget", size = 30.dp) { overlays.show { BudgetSheet(vm, prefs, null) } } }) {
         val rows = state ?: return@Page
         if (rows.isEmpty()) item(key = "none") { EmptyNote("No budgets yet", "Set a limit for a category or for all personal spending. Money held for other people is excluded by default.") }
         items(rows, key = { it.budget.id }) { r ->
             val p = r.progress
             val used = p.percent.toFloat()
             val hue = if (used >= 100f) colors.negative else if (used >= 80f) Color(0xFFFF9F0A) else colors.positive
-            Group(Modifier.animateItem().padding(bottom = 12.dp)) {
+            Group(Modifier.animateItem().padding(bottom = 12.dp).tap { overlays.show { BudgetSheet(vm, prefs, r.budget) } }) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -57,12 +57,6 @@ fun BudgetsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
                         RawText(" / " + shortMoney(p.limit, r.budget.currency), style = Type.small, color = colors.dim)
                         Spacer(Modifier.weight(1f))
                         Text("${p.daysRemaining} days left", style = Type.small, color = colors.dim)
-                        GlyphButton(R.drawable.ic_trash_outline, "Delete", Modifier.size(36.dp), color = colors.dim, size = 19.dp) {
-                            overlays.confirm("Delete budget?", "Your transactions stay as they are.") {
-                                vm.deleteBudget(r.budget.id)
-                                overlays.toast("Deleted") { vm.saveBudget(r.budget) }
-                            }
-                        }
                     }
                 }
             }
@@ -71,25 +65,27 @@ fun BudgetsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
 }
 
 @Composable
-private fun NewBudgetSheet(vm: AppViewModel, prefs: Prefs) {
+private fun BudgetSheet(vm: AppViewModel, prefs: Prefs, old: Budget?) {
     val overlays = LocalOverlays.current
+    val ask = LocalAskNotices.current
     val books by vm.books.collectAsStateWithLifecycle()
     val categories = books?.categories.orEmpty().filter { it.kind == "EXPENSE" && !it.archived }
-    var name by remember { mutableStateOf("") }
-    var limit by remember { mutableStateOf("") }
-    var currency by remember { mutableStateOf(prefs.defaultCurrency) }
-    var period by remember { mutableStateOf(BudgetPeriod.MONTHLY) }
-    var category by remember { mutableStateOf<String?>(null) }
-    var start by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
-    var end by remember { mutableStateOf<LocalDate?>(LocalDate.now().plusDays(29)) }
-    var entrusted by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf(old?.name.orEmpty()) }
+    var limit by remember { mutableStateOf(old?.limit?.stripTrailingZeros()?.toPlainString().orEmpty()) }
+    var currency by remember { mutableStateOf(old?.currency ?: prefs.defaultCurrency) }
+    var period by remember { mutableStateOf(old?.period ?: BudgetPeriod.MONTHLY) }
+    var category by remember { mutableStateOf(old?.categoryId) }
+    var start by remember { mutableStateOf<LocalDate?>(old?.customRange?.start ?: LocalDate.now()) }
+    var end by remember { mutableStateOf<LocalDate?>(old?.customRange?.end ?: LocalDate.now().plusDays(29)) }
+    var entrusted by remember { mutableStateOf(old?.includeEntrusted ?: false) }
     val parsed = Money.parse(limit)
     val from = start
     val to = end
     val range = if (from != null && to != null && !to.isBefore(from)) DateRange(from, to) else null
-    FormSheet("New budget", name.isNotBlank() && parsed != null && (period != BudgetPeriod.CUSTOM || range != null), onSave = {
-        vm.saveBudget(Budget(UUID.randomUUID().toString(), name.trim(), category, parsed!!, currency, period, range.takeIf { period == BudgetPeriod.CUSTOM }, entrusted))
+    FormSheet(if (old == null) "New budget" else "Edit budget", name.isNotBlank() && parsed != null && (period != BudgetPeriod.CUSTOM || range != null), onSave = {
+        vm.saveBudget(Budget(old?.id ?: UUID.randomUUID().toString(), name.trim(), category, parsed!!, currency, period, range.takeIf { period == BudgetPeriod.CUSTOM }, entrusted))
         overlays.dismiss()
+        ask()
     }) {
         FormGroup {
             FieldRow("Name", name, { name = it }, placeholder = "Food")
@@ -106,6 +102,13 @@ private fun NewBudgetSheet(vm: AppViewModel, prefs: Prefs) {
             items(categories, key = { it.id }) { c -> Choice(c.name, category == c.id) { category = c.id } }
         }
         FormGroup { SwitchRow("Include money held for others", entrusted) { entrusted = it } }
+        if (old != null) Box(Modifier.fillMaxWidth().height(44.dp).tap {
+            overlays.confirm("Delete budget?", "Your transactions stay as they are.") {
+                vm.deleteBudget(old.id)
+                overlays.dismiss()
+                overlays.toast("Deleted") { vm.saveBudget(old) }
+            }
+        }, contentAlignment = Alignment.Center) { Text("Delete", color = colors.negative) }
     }
 }
 
@@ -113,7 +116,7 @@ private fun NewBudgetSheet(vm: AppViewModel, prefs: Prefs) {
 fun GoalsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
     val state by vm.goals.collectAsStateWithLifecycle()
     val overlays = LocalOverlays.current
-    Page("Goals", onBack = onBack, trailing = { GlyphButton(R.drawable.ic_add_outline, "New goal", size = 30.dp) { overlays.show { NewGoalSheet(vm, prefs) } } }) {
+    Page("Goals", onBack = onBack, trailing = { GlyphButton(R.drawable.ic_add_outline, "New goal", size = 30.dp) { overlays.show { GoalForm(vm, prefs, null) } } }) {
         val rows = state ?: return@Page
         if (rows.isEmpty()) item(key = "none") { EmptyNote("No savings goals yet", "Contributions are earmarked from your balance, not counted as expenses.") }
         if (rows.isNotEmpty()) item(key = "goals") {
@@ -124,7 +127,7 @@ fun GoalsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
                         r.goal.name, subtitle = if (done) r.goal.status.name.lowercase().replaceFirstChar { it.uppercase() } else r.goal.targetDate?.let { dayLabel(it) } ?: "${r.progress.percent.toInt()}%",
                         value = shortMoney(r.progress.saved, r.goal.currency), valueStyle = Type.bodyStrong, valueColor = if (done) colors.dim else colors.ink, titleStyle = Type.bodyStrong,
                         divider = i > 0, minHeight = 68.dp, translateTitle = false, leading = { Ring(r.progress.percent.toFloat() / 100f, hueFor(r.goal.id), 44.dp, 4.dp) { Glyph(R.drawable.ic_flag, hueFor(r.goal.id), size = 17.dp) } }
-                    ) { overlays.show { GoalSheet(vm, r.goal.id) } }
+                    ) { overlays.show { GoalSheet(vm, prefs, r.goal.id) } }
                 }
             }
         }
@@ -132,7 +135,7 @@ fun GoalsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
 }
 
 @Composable
-private fun GoalSheet(vm: AppViewModel, id: String) {
+private fun GoalSheet(vm: AppViewModel, prefs: Prefs, id: String) {
     val all by vm.goals.collectAsStateWithLifecycle()
     val overlays = LocalOverlays.current
     val view = all?.firstOrNull { it.goal.id == id } ?: return
@@ -147,6 +150,7 @@ private fun GoalSheet(vm: AppViewModel, id: String) {
             GlyphButton(R.drawable.ic_ellipsis_horizontal_circle_outline, "More", size = 26.dp) {
                 overlays.show {
                     ActionList(goal.name, buildList {
+                        add(SheetAction("Edit", R.drawable.ic_create_outline) { overlays.show { GoalForm(vm, prefs, goal) } })
                         if (goal.status == GoalStatus.ACTIVE) {
                             add(SheetAction("Pause", R.drawable.ic_close_outline) { status(GoalStatus.PAUSED) })
                             add(SheetAction("Complete", R.drawable.ic_checkmark_circle) { status(GoalStatus.COMPLETED) })
@@ -186,15 +190,15 @@ private fun GoalSheet(vm: AppViewModel, id: String) {
 }
 
 @Composable
-private fun NewGoalSheet(vm: AppViewModel, prefs: Prefs) {
+private fun GoalForm(vm: AppViewModel, prefs: Prefs, old: Goal?) {
     val overlays = LocalOverlays.current
-    var name by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf("") }
-    var currency by remember { mutableStateOf(prefs.defaultCurrency) }
-    var date by remember { mutableStateOf<LocalDate?>(null) }
+    var name by remember { mutableStateOf(old?.name.orEmpty()) }
+    var target by remember { mutableStateOf(old?.target?.stripTrailingZeros()?.toPlainString().orEmpty()) }
+    var currency by remember { mutableStateOf(old?.currency ?: prefs.defaultCurrency) }
+    var date by remember { mutableStateOf(old?.targetDate) }
     val parsed = Money.parse(target)
-    FormSheet("New goal", name.isNotBlank() && parsed != null, onSave = {
-        vm.saveGoal(Goal(UUID.randomUUID().toString(), name.trim(), parsed!!, currency, date))
+    FormSheet(if (old == null) "New goal" else "Edit goal", name.isNotBlank() && parsed != null, onSave = {
+        vm.saveGoal(Goal(old?.id ?: UUID.randomUUID().toString(), name.trim(), parsed!!, currency, date, old?.status ?: GoalStatus.ACTIVE))
         overlays.dismiss()
     }) {
         FormGroup {
@@ -202,7 +206,7 @@ private fun NewGoalSheet(vm: AppViewModel, prefs: Prefs) {
             FieldRow("Target", target, { target = it }, divider = true, number = true, placeholder = "0", suffix = currency, error = amountError(target))
             DateRow("Date", date, divider = true) { date = it }
         }
-        CurrencySegment(currency) { currency = it }
+        if (old == null) CurrencySegment(currency) { currency = it }
     }
 }
 

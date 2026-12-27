@@ -10,10 +10,13 @@ If your brother gives you 6,000 to shop, the app keeps that 6,000 apart from you
 - Debts in both directions, with repayments and due dates.
 - Budgets, savings goals, people, categories and one-tap labels.
 - Weekly, monthly and yearly reports.
-- Export to Excel, and a one-file backup you can restore.
+- Repeating entries, debt reminders, budget alerts and a daily reminder.
+- PIN and fingerprint lock.
+- Three home screen widgets: Balance, Quick add and Held for others.
+- Export to Excel, a one-file backup you can restore, and an automatic daily backup to a folder you choose.
 - English and Arabic, dark and light themes, six colors with a matching launcher icon.
 
-Nothing leaves the phone. Backup files are not encrypted, so keep them somewhere private.
+Your records never leave the phone unless you export them. The only network request is on the About page, which reads [updates.json](app/src/main/assets/updates.json) from this repository to see if there is a newer version. Backup files are not encrypted, so keep them somewhere private.
 
 ## Build
 

@@ -18,7 +18,8 @@ data class BackupData(
     val rates: List<ExchangeRate> = emptyList(),
     val personRecords: List<Person> = emptyList(),
     val categoryRecords: List<Category> = emptyList(),
-    val accountRecords: List<Account> = emptyList()
+    val accountRecords: List<Account> = emptyList(),
+    val recurring: List<Recurring> = emptyList()
 )
 
 sealed interface BackupResult {
@@ -115,6 +116,12 @@ object Backup {
         },
         "rates" to d.rates.map {
             mapOf("from" to it.from, "to" to it.to, "rate" to it.rate.toPlainString(), "asOf" to it.asOf.toString(), "source" to it.source)
+        },
+        "recurring" to d.recurring.map {
+            mapOf(
+                "id" to it.id, "type" to it.type.name, "amount" to it.amount.toPlainString(), "currency" to it.currency, "description" to it.description,
+                "categoryId" to it.categoryId, "every" to it.every.name, "start" to it.start.toString(), "next" to it.next.toString(), "paused" to it.paused
+            )
         }
     )
 
@@ -163,7 +170,13 @@ object Backup {
             rates = rows("rates").map { ExchangeRate(it.req("from"), it.req("to"), it.dec("rate"), LocalDate.parse(it.req("asOf")), it.s("source") ?: "manual") },
             personRecords = rows("personRecords").map { Person(it.req("id"), it.req("name"), it.s("phone"), it.s("label"), it.s("notes"), it.b("archived")) },
             accountRecords = rows("accountRecords").map { Account(it.req("id"), it.req("name"), it.req("type")) },
-            categoryRecords = rows("categoryRecords").map { Category(it.req("id"), it.req("name"), it.req("kind"), it.req("icon"), it.req("colorHex"), it.b("archived")) }
+            categoryRecords = rows("categoryRecords").map { Category(it.req("id"), it.req("name"), it.req("kind"), it.req("icon"), it.req("colorHex"), it.b("archived")) },
+            recurring = rows("recurring").map {
+                Recurring(
+                    it.req("id"), TxType.valueOf(it.req("type")), it.dec("amount"), it.req("currency"), it.s("description") ?: "", it.s("categoryId"),
+                    RepeatEvery.valueOf(it.req("every")), LocalDate.parse(it.req("start")), LocalDate.parse(it.req("next")), it.b("paused")
+                )
+            }
         )
     }
 }

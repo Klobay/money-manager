@@ -145,10 +145,12 @@ private fun NewDebtSheet(vm: AppViewModel, prefs: Prefs, people: List<String>) {
     var due by remember { mutableStateOf<LocalDate?>(null) }
     var reason by remember { mutableStateOf("") }
     val parsed = Money.parse(amount)
+    val ask = LocalAskNotices.current
     FormSheet("New debt", person.isNotBlank() && parsed != null, onSave = {
         val direction = if (owe) DebtDirection.I_OWE else DebtDirection.OWED_TO_ME
         vm.createDebt(Debt(UUID.randomUUID().toString(), null, direction, parsed!!, currency, LocalDate.now(), due, reason.trim()), person, UUID.randomUUID().toString())
         overlays.dismiss()
+        if (due != null) ask()
     }) {
         Segmented(listOf("I owe", "Owed to me"), if (owe) 0 else 1) { owe = it == 0 }
         FormGroup {

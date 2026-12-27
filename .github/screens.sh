@@ -1,6 +1,6 @@
 set -e
 P=com.merqace.moneymanager
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
@@ -31,6 +31,9 @@ adb shell input tap 540 2187; sleep 3
 snap 4
 adb shell am force-stop $P
 open; snap 5
+sleep 7; snap 6
+adb shell dumpsys gfxinfo $P reset >/dev/null; sleep 5; adb shell dumpsys gfxinfo $P | grep -E 'Total frames|50th|90th' > shots/frames.txt
+adb shell dumpsys jobscheduler $P | grep -cE 'JOB #' > shots/jobs.txt || true
 adb logcat -d -s AndroidRuntime:E > shots/release-log.txt
 adb shell pidof $P
 ! grep -q "FATAL" shots/release-log.txt

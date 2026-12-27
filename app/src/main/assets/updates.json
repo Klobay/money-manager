@@ -1,0 +1,44 @@
+[
+  {
+    "version": "1.1.0",
+    "code": 31,
+    "date": "2026-12-27",
+    "en": [
+      "New balance card with slow moving color. It glows red when you spend and green when you earn.",
+      "Lock the app with a PIN or your fingerprint.",
+      "Repeating entries: salary, internet, rent and anything else that comes back.",
+      "Notifications for debts, budgets, repeating entries, and a daily reminder.",
+      "Three home screen widgets: Balance, Quick add and Held for others.",
+      "Automatic backup every day to a folder you choose.",
+      "Edit budgets and goals. Filter Activity by month, person and category.",
+      "Your most used labels show right on the expense screen.",
+      "This About page, with a check for new versions."
+    ],
+    "ar": [
+      "بطاقة رصيد جديدة بلون يتحرك ببطء. تتوهج بالأحمر عند الصرف وبالأخضر عند الدخل.",
+      "اقفل التطبيق برمز PIN أو ببصمتك.",
+      "إدخالات متكررة: الراتب والإنترنت والإيجار وكل ما يتكرر.",
+      "إشعارات للديون والميزانيات والإدخالات المتكررة، مع تذكير يومي.",
+      "ثلاث أدوات للشاشة الرئيسية: الرصيد، إضافة سريعة، ومحفوظ للآخرين.",
+      "نسخ احتياطي تلقائي كل يوم في مجلد تختاره.",
+      "تعديل الميزانيات والأهداف، وتصفية النشاط حسب الشهر والشخص والفئة.",
+      "أكثر تسمياتك استخدامًا تظهر مباشرة في شاشة المصروف.",
+      "صفحة حول التطبيق هذه، مع التحقق من الإصدارات الجديدة."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "code": 30,
+    "date": "2026-12-27",
+    "en": [
+      "New design, new logo and a welcome that sets the app up for you.",
+      "Amounts like 12,50 are saved correctly.",
+      "Money you still hold for someone stays in the totals after you complete it."
+    ],
+    "ar": [
+      "تصميم جديد وشعار جديد وترحيب يجهّز التطبيق لك.",
+      "تُحفظ المبالغ مثل 12,50 بشكل صحيح.",
+      "المال الذي ما زلت تحتفظ به لشخص يبقى في المجاميع بعد إكماله."
+    ]
+  }
+]

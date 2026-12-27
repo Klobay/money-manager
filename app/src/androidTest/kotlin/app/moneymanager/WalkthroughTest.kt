@@ -1,14 +1,22 @@
 package app.moneymanager
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.Log
+import android.view.View
+import android.widget.FrameLayout
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.moneymanager.data.AppLanguage
 import app.moneymanager.data.ThemeMode
 import app.moneymanager.domain.*
+import app.moneymanager.lock.PinCheck
+import app.moneymanager.widget.Widgets
+import app.moneymanager.work.DailyTasks
+import app.moneymanager.work.Words
 import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -52,6 +60,7 @@ class WalkthroughTest {
     private fun tapLabel(text: String) = rule.onAllNodesWithContentDescription(text).onLast().performClick()
     private fun tapTag(tag: String) = rule.onNodeWithTag(tag).performClick()
     private fun type(digits: String) = digits.forEach { tapTag("key-$it") }
+    private fun pin(digits: String) = digits.forEach { tapTag("pin-$it") }
     private fun back() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
     private fun see(text: String) = rule.waitUntilAtLeastOneExists(hasText(text, substring = true), 5000)
 
@@ -77,9 +86,13 @@ class WalkthroughTest {
                 repo.addTransaction(Transaction(id(), TxType.EXPENSE, money(v + (m * 137 * (i % 3)).toInt()), "DZD", base.minusHours(5L * i + 1), d, c))
             }
         }
-        repo.createDebt(Debt(id(), friend, DebtDirection.OWED_TO_ME, money(5000), "DZD", today.minusDays(9), today.plusDays(6), "Phone screen"), id())
+        repo.createDebt(Debt(id(), friend, DebtDirection.OWED_TO_ME, money(5000), "DZD", today.minusDays(9), today.plusDays(1), "Phone screen"), id())
         repo.createDebt(Debt(id(), brother, DebtDirection.I_OWE, money(12000), "DZD", today.minusDays(20), null, "Laptop repair"), id())
         repo.saveBudget(Budget(id(), "Food", "cat-groceries", money(9000), "DZD", BudgetPeriod.MONTHLY))
+        repo.saveBudget(Budget(id(), "Shopping", "cat-shopping", money(8000), "DZD", BudgetPeriod.MONTHLY))
+        repo.saveRecurring(Recurring(id(), TxType.EXPENSE, money(2500), "DZD", "Gym", "cat-health", RepeatEvery.MONTHLY, today, today))
+        repo.saveRecurring(Recurring(id(), TxType.INCOME, money(68000), "DZD", "Salary", "cat-salary", RepeatEvery.MONTHLY, today.plusDays(4), today.plusDays(4)))
+        app.refreshDay().join()
         val goal = Goal(id(), "Laptop", money(120000), "DZD", today.plusMonths(8))
         repo.saveGoal(goal)
         repo.addTransaction(Transaction(id(), TxType.GOAL_CONTRIBUTION, money(30000), "DZD", now.minusDays(1), goalId = goal.id))
@@ -120,6 +133,9 @@ class WalkthroughTest {
         step("activity") { tapText("Activity") }
         step("activity-edit") { tapText("Olives") }
         step("activity-close") { back() }
+        step("filter") { tapLabel("Filter"); tapText("Yacine") }
+        step("filtered") { tapText("Show"); see("Yacine") }
+        step("filter-clear") { tapText("Clear") }
         step("debts") { tapText("Debts") }
         step("debt") { tapText("Walid") }
         step("debt-close") { back() }
@@ -127,7 +143,7 @@ class WalkthroughTest {
         step("debt-new-close") { back() }
         step("reports") { tapText("Reports") }
         step("more") { tapText("Home"); rule.waitForIdle(); tapLabel("More") }
-        for ((name, title) in listOf("people" to "People", "budgets" to "Budgets", "goals" to "Goals", "categories" to "Categories", "labels-list" to "Labels", "finished" to "Finished allocations", "export" to "Export to Excel", "backup" to "Backup and restore", "settings" to "Settings")) {
+        for ((name, title) in listOf("people" to "People", "budgets" to "Budgets", "goals" to "Goals", "categories" to "Categories", "labels-list" to "Labels", "finished" to "Finished", "about" to "About", "repeating" to "Repeating", "notices" to "Notifications", "export" to "Export to Excel", "backup" to "Backup and restore", "settings" to "Settings")) {
             step(name) {
                 rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText(title))
                 tapText(title)
@@ -139,6 +155,14 @@ class WalkthroughTest {
             if (name == "budgets") {
                 step("budget-new") { tapLabel("New budget") }
                 step("budget-close") { back() }
+            }
+            if (name == "budgets") {
+                step("budget-edit") { tapText("Food") }
+                step("budget-edit-close") { back() }
+            }
+            if (name == "repeating") {
+                step("repeat-new") { tapLabel("New repeating entry") }
+                step("repeat-new-close") { back() }
             }
             if (name == "categories") {
                 step("category") { tapText("Groceries") }
@@ -155,6 +179,61 @@ class WalkthroughTest {
         step("light-close") { back() }
         step("light-reports") { tapText("Reports") }
 
+        step("back-dark") { runBlocking { app.settings.setTheme(ThemeMode.DARK) }; tapText("Home") }
+        step("lock-settings") {
+            tapLabel("More")
+            rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("App lock"))
+            tapText("App lock")
+        }
+        step("pin-new") { tapText("PIN lock"); pin("1234") }
+        step("pin-on") { pin("1234"); rule.waitUntil(5000) { app.prefs.value?.lock == true }; see("Lock after leaving") }
+        step("locked") {
+            rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            see("Enter your PIN")
+        }
+        step("pin-wrong") { pin("9999"); see("Wrong PIN") }
+        if (!app.lock.locked.value) failures += "a wrong PIN opened the app"
+        step("pin-blocked") { repeat(4) { Thread.sleep(600); rule.waitForIdle(); pin("9999") }; see("Try again in") }
+        runBlocking { app.settings.setPinMisses(0, 0L) }
+        val opened = runBlocking { app.lock.check("1234") }
+        if (opened != PinCheck.Right) failures += "the right PIN was refused: $opened"
+        val stored = runBlocking { app.settings.pin() }
+        if (stored == null || "1234" in stored.hash || stored.hash.length != 64) failures += "PIN is not stored as a hash"
+        step("unlocked") { app.lock.open(); see("Lock after leaving") }
+        runBlocking { app.settings.clearPin() }
+
+        step("widgets") {
+            val books = runBlocking { app.repository.snapshotBooks() }
+            val prefs = app.prefs.value!!
+            for (arabic in listOf(false, true)) for ((name, build, height) in listOf(Triple("balance", Widgets::balance, 150), Triple("add", Widgets::add, 76), Triple("held", Widgets::held, 170))) {
+                rule.runOnUiThread {
+                    val density = rule.activity.resources.displayMetrics.density
+                    val parent = FrameLayout(rule.activity)
+                    val view = build(app, books, prefs, Words(arabic)).apply(rule.activity, parent)
+                    val w = (300 * density).toInt()
+                    val h = (height * density).toInt()
+                    view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    view.layout(0, 0, w, h)
+                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    view.draw(Canvas(bitmap))
+                    File(app.getExternalFilesDir(null), "shots/widget-$name-${if (arabic) "ar" else "en"}.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+        }
+        val rules = runBlocking { app.repository.snapshot().recurring }
+        val posted = runBlocking { app.repository.snapshot().transactions.filter { it.id.startsWith("repeat-") } }
+        if (rules.size != 2 || posted.size != 1 || posted.single().date != LocalDate.now()) failures += "repeating entries: ${rules.size} rules, posted ${posted.map { it.id }}"
+        runBlocking { DailyTasks.run(app); DailyTasks.run(app) }
+        val again = runBlocking { app.repository.snapshot().transactions.count { it.id.startsWith("repeat-") } }
+        if (again != 1) failures += "a repeating entry was recorded $again times"
+        step("notifications") {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
+            Thread.sleep(2500)
+        }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar collapse").close()
+        Thread.sleep(800)
+
         val before = runBlocking { app.repository.snapshot() }
         val text = Backup.export(before, LocalDateTime.now())
         val parsed = Backup.import(text)
@@ -162,6 +241,7 @@ class WalkthroughTest {
         runBlocking { app.repository.restore((parsed as BackupResult.Ok).data) }
         val after = runBlocking { app.repository.snapshot() }
         assertEquals(before.transactions.sortedBy { it.id }, after.transactions.sortedBy { it.id })
+        assertEquals(before.recurring.sortedBy { it.id }, after.recurring.sortedBy { it.id })
         assertEquals(before.allocations.sortedBy { it.id }, after.allocations.sortedBy { it.id })
         assertTrue(runBlocking { app.settings.prefs.first().onboardingComplete })
 

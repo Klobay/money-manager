@@ -56,7 +56,7 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
                         })
                         add(SheetAction(if (archived) "Restore" else "Archive", R.drawable.ic_archive) { vm.archive(id, !archived) })
                         add(SheetAction("Delete", R.drawable.ic_trash_outline, destructive = true) {
-                            overlays.confirm("Delete allocation?", "This permanently deletes the allocation and all ${history.size} transactions linked to it. Consider archiving instead.") {
+                            overlays.confirm("Delete this money?", "This permanently deletes it and all ${history.size} entries paid from it. You can archive it instead.") {
                                 vm.deleteAllocation(id)
                             }
                         })
@@ -108,7 +108,7 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
 @Composable
 private fun CompleteList(vm: AppViewModel, allocation: Allocation, left: BigDecimal, others: List<Allocation>) {
     val amount = fullMoney(left, allocation.currency)
-    ActionList("Complete allocation", buildList {
+    ActionList("Finish", buildList {
         add(SheetAction("Return it to the owner", R.drawable.ic_arrow_undo) { vm.complete(allocation.id, CloseOutOption.RETURN_TO_OWNER) })
         if (!allocation.kind.personalMoney) add(SheetAction("It's mine now", R.drawable.ic_wallet_outline) { vm.complete(allocation.id, CloseOutOption.KEEP_AS_MINE) })
         others.forEach { o -> add(SheetAction("Move to ${o.title}", R.drawable.ic_swap_horizontal_outline) { vm.complete(allocation.id, CloseOutOption.TRANSFER_TO_ALLOCATION, o.id) }) }

@@ -1,10 +1,12 @@
 package app.moneymanager.ui
 
+import android.Manifest
 import android.graphics.Color as AndroidColor
-import androidx.activity.ComponentActivity
+import android.os.Build
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.moneymanager.MainActivity
 import app.moneymanager.MoneyManagerApp
 import app.moneymanager.data.AppLanguage
 import app.moneymanager.data.Prefs
@@ -35,6 +39,7 @@ import app.moneymanager.data.ThemeMode
 import app.moneymanager.ui.i18n.LocalArabic
 import app.moneymanager.ui.kit.AnimatedLogo
 import app.moneymanager.ui.kit.LocalMoney
+import app.moneymanager.ui.kit.LocalOverlays
 import app.moneymanager.ui.kit.MoneyDisplay
 import app.moneymanager.ui.kit.OverlayHost
 import app.moneymanager.ui.screens.*
@@ -43,7 +48,7 @@ import app.moneymanager.ui.theme.Smooth
 import app.moneymanager.ui.theme.colors
 
 @Composable
-fun App(app: MoneyManagerApp, coldStart: Boolean) {
+fun App(app: MoneyManagerApp, activity: MainActivity, coldStart: Boolean) {
     val vm: AppViewModel = viewModel(factory = AppViewModel.Factory)
     val loaded by vm.prefs.collectAsStateWithLifecycle()
     val ready by app.ready.collectAsStateWithLifecycle()
@@ -62,27 +67,30 @@ fun App(app: MoneyManagerApp, coldStart: Boolean) {
         AppLanguage.ARABIC -> true
         AppLanguage.ENGLISH -> false
     }
-    var replay by rememberSaveable { mutableStateOf(false) }
-    val introduce = remember { coldStart && prefs.onboardingComplete }
-    val welcome = !prefs.onboardingComplete || replay
-    val activity = LocalActivity.current as? ComponentActivity
+    val introduce = remember { coldStart && prefs.onboardingComplete && !prefs.lock }
+    val welcome = !prefs.onboardingComplete
+    val lockedNow by app.lock.locked.collectAsStateWithLifecycle()
+    val closed = prefs.lock && lockedNow && !welcome
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val ask: () -> Unit = remember { { if (Build.VERSION.SDK_INT >= 33 && !app.notices.allowed) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
     LaunchedEffect(dark, welcome) {
         val style = if (dark || welcome) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-        activity?.enableEdgeToEdge(style, style)
+        activity.enableEdgeToEdge(style, style)
     }
     CompositionLocalProvider(
         LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalArabic provides arabic,
+        LocalAskNotices provides ask,
         LocalMoney provides MoneyDisplay(prefs.homeCurrency, prefs.hideBalance)
     ) {
         if (welcome) MoneyManagerTheme(true, prefs.accent) {
             WelcomeScreen(vm, prefs) {
-                replay = false
                 vm.edit { setOnboardingComplete(true) }
             }
         } else MoneyManagerTheme(dark, prefs.accent) {
-            OverlayHost { Navigation(vm, prefs) { replay = true } }
+            Box(if (closed) Modifier.clearAndSetSemantics { } else Modifier) { OverlayHost { Navigation(vm, prefs, activity, closed) } }
             if (introduce) LaunchLogo()
+            if (closed) LockScreen(app.lock, prefs)
         }
     }
 }
@@ -106,11 +114,22 @@ private fun LaunchLogo() {
 }
 
 @Composable
-private fun Navigation(vm: AppViewModel, prefs: Prefs, onReplay: () -> Unit) {
+private fun Navigation(vm: AppViewModel, prefs: Prefs, activity: MainActivity, closed: Boolean) {
     val nav = rememberNavController()
     val open: (String) -> Unit = { route -> nav.navigate(route) { launchSingleTop = true } }
     val back: () -> Unit = { nav.popBackStack() }
     val slide = 460
+    val overlays = LocalOverlays.current
+    val shortcut by activity.shortcut.collectAsStateWithLifecycle()
+    LaunchedEffect(shortcut, closed) {
+        val wanted = shortcut
+        if (wanted == null || closed) return@LaunchedEffect
+        activity.shortcut.value = null
+        overlays.dismiss()
+        nav.popBackStack("main", false)
+        wanted.route?.let(open)
+        wanted.add?.let { mode -> overlays.show { EntrySheet(vm, prefs, mode) } }
+    }
     NavHost(
         nav, startDestination = "main", modifier = Modifier.fillMaxSize().background(Color.Black),
         enterTransition = { slideIntoContainer(SlideDirection.Start, tween(slide, easing = Smooth)) },
@@ -119,7 +138,7 @@ private fun Navigation(vm: AppViewModel, prefs: Prefs, onReplay: () -> Unit) {
         popExitTransition = { slideOutOfContainer(SlideDirection.End, tween(slide, easing = Smooth)) }
     ) {
         composable("main") { MainScreen(vm, prefs, open) }
-        composable("more") { MoreScreen(vm, prefs, back, onReplay, open) }
+        composable("more") { MoreScreen(vm, prefs, back, open) }
         composable("allocation/{id}") { entry -> AllocationScreen(vm, entry.arguments?.getString("id").orEmpty(), back) }
         composable("transactions") { ActivityScreen(vm, open, back) }
         composable("budgets") { BudgetsScreen(vm, prefs, back) }
@@ -131,7 +150,11 @@ private fun Navigation(vm: AppViewModel, prefs: Prefs, onReplay: () -> Unit) {
         composable("categories") { CategoriesScreen(vm, back) }
         composable("labels") { LabelsScreen(vm, prefs, back) }
         composable("export") { ExportScreen(vm, back) }
-        composable("backup") { BackupScreen(vm, back) }
+        composable("backup") { BackupScreen(vm, prefs, back) }
+        composable("repeating") { RepeatScreen(vm, prefs, back) }
+        composable("notices") { NoticesScreen(vm, prefs, back) }
+        composable("lock") { LockSettingsScreen(vm, prefs, back) }
+        composable("about") { AboutScreen(back) }
         composable("settings") { SettingsScreen(vm, prefs, back) }
     }
 }
