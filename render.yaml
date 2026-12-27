@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: klobay-money-manager
+    name: money-manager
     runtime: static
     branch: main
     buildCommand: echo "No build needed"
