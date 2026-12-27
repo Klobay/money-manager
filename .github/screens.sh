@@ -3,21 +3,24 @@ P=com.merqace.moneymanager
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
+mkdir -p shots
+(adb logcat -s Walkthrough:I AndroidRuntime:E DEBUG:F libc:F > shots/live.txt) &
 timeout 260 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt || true
 mkdir -p shots
-adb pull /sdcard/Android/data/$P/files/shots/. shots/ || true
-adb exec-out screencap -p > shots/zz-last.png || true
-adb shell run-as $P kill -3 $(adb shell pidof $P) || true; sleep 2; adb logcat -d | grep -A60 "\"main\" prio" | tail -90 > shots/stack.txt || true
-adb logcat -d -s Walkthrough AndroidRuntime TestRunner ActivityManager:E | tail -n 200 > shots/log.txt || true
+timeout 60 adb pull /sdcard/Android/data/$P/files/shots/. shots/ || true
+timeout 60 adb exec-out screencap -p > shots/zz-last.png || true
+timeout 60 adb shell run-as $P kill -3 $(adb shell pidof $P) || true; sleep 2; timeout 60 adb logcat -d | grep -A60 "\"main\" prio" | tail -90 > shots/stack.txt || true
+timeout 60 adb logcat -d -s Walkthrough AndroidRuntime TestRunner ActivityManager:E | tail -n 200 > shots/log.txt || true
 cp result.txt shots/result.txt
+tail -n 15 shots/live.txt
 OK=$(grep -c "^OK" result.txt || true)
 
-adb uninstall $P.test
-adb uninstall $P
+timeout 60 adb uninstall $P.test
+timeout 60 adb uninstall $P
 keytool -genkeypair -keystore test.keystore -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname CN=test
 SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
 $SIGNER sign --ks test.keystore --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-release-unsigned.apk
-adb install release.apk
+timeout 60 adb install release.apk
 adb logcat -c
 open() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6; }
 snap() { adb exec-out screencap -p > "shots/release-$1.png"; }
