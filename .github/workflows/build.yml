@@ -67,9 +67,8 @@ jobs:
           profile: pixel_6
           disable-animations: false
           script: bash .github/screens.sh
-      - run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Latest build" --notes "Built from the newest commit on main."
-          (cd shots && zip -q ../screens.zip *) && gh release upload latest screens.zip --clobber
+      - uses: actions/upload-artifact@v5
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
+        with:
+          name: screens
+          path: shots
