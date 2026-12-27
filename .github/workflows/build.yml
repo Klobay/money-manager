@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -35,15 +35,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-      - run: |
-          out=app/build/outputs/apk/release
-          if [ -f $out/app-release.apk ]; then cp $out/app-release.apk money-manager.apk; else cp $out/app-release-unsigned.apk money-manager-unsigned.apk; fi
-      - run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Latest build" --notes "Built from the newest commit on main."
-          gh release delete-asset latest money-manager.apk --yes || true
-          gh release upload latest money-manager*.apk --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: money-manager
+          path: app/build/outputs/apk/release/*.apk
 
   screens:
     runs-on: ubuntu-latest

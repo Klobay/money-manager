@@ -24,7 +24,7 @@ Needs JDK 17 and the Android SDK (API 35). Runs on Android 8.0 and later. The li
 ./gradlew :app:assembleDebug
 ```
 
-Every push is built by GitHub Actions and attached to the [latest build](https://github.com/Klobay/money-manager/releases/tag/latest). To get a signed APK there, add four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Without them the attached APK is unsigned and Android will not install it.
+Every push is built by GitHub Actions and kept as an artifact of its run in the Actions tab. To get a signed APK there, add four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Without them the APK is unsigned and Android will not install it.
 
 ## Structure
 
