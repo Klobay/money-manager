@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://klobay.github.io/money-manager/"><img src="docs/readme/banner.webp" alt="Know what's yours. Know what you're holding. Money Manager for Android." width="100%"></a>
+  <a href="https://klobay-money-manager.onrender.com/"><img src="docs/readme/banner.webp" alt="Know what's yours. Know what you're holding. Money Manager for Android." width="100%"></a>
 </p>
 
 <p align="center">
@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Klobay/money-manager/raw/main/docs/download/MoneyManager.apk"><img src="docs/readme/download.svg" alt="Download the app" height="52"></a>
   &nbsp;
-  <a href="https://klobay.github.io/money-manager/"><img src="docs/readme/website.svg" alt="Open website" height="52"></a>
+  <a href="https://klobay-money-manager.onrender.com/"><img src="docs/readme/website.svg" alt="Open website" height="52"></a>
 </p>
 
 <p align="center">
