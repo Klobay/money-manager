@@ -16,11 +16,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -30,6 +35,7 @@ import app.moneymanager.ui.theme.Smooth
 import java.math.BigDecimal
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private const val FRAME = 42L
@@ -45,10 +51,20 @@ private fun animationsOn(): Boolean {
 
 private class Totals(val key: String, val income: BigDecimal, val spent: BigDecimal)
 
-private fun DrawScope.blob(brush: Brush, center: Offset, radius: Float, shift: Offset, grow: Float) = withTransform({
-    translate(center.x + shift.x, center.y + shift.y)
-    scale(grow, grow, Offset.Zero)
-}) { drawCircle(brush, radius, Offset.Zero) }
+private const val SOFT = 128
+
+private fun soft(color: Color): ImageBitmap {
+    val image = ImageBitmap(SOFT, SOFT)
+    val half = SOFT / 2f
+    val paint = Paint().apply { shader = RadialGradientShader(Offset(half, half), half, listOf(color, color.copy(alpha = 0f))) }
+    Canvas(image).drawRect(0f, 0f, SOFT.toFloat(), SOFT.toFloat(), paint)
+    return image
+}
+
+private fun DrawScope.blob(image: ImageBitmap, x: Float, y: Float, radius: Float, alpha: Float = 1f) {
+    val side = (radius * 2).roundToInt()
+    drawImage(image, dstOffset = IntOffset((x - radius).roundToInt(), (y - radius).roundToInt()), dstSize = IntSize(side, side), alpha = alpha)
+}
 
 @Composable
 fun GlowCard(brand: AccentColors, moving: Boolean, key: String, income: BigDecimal?, spent: BigDecimal?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -57,6 +73,10 @@ fun GlowCard(brand: AccentColors, moving: Boolean, key: String, income: BigDecim
     var pulseColor by remember { mutableStateOf(Color.Transparent) }
     var last by remember { mutableStateOf<Totals?>(null) }
     val animated = animationsOn()
+    val light = remember(brand) { soft(lerp(brand.dark, brand.cardGlow, 0.88f)) }
+    val shade = remember(brand) { soft(brand.cardShade) }
+    val mid = remember(brand) { soft(brand.cardGlow.copy(alpha = 0.7f)) }
+    val glow = remember(pulseColor) { soft(pulseColor) }
     val owner = LocalLifecycleOwner.current
 
     LaunchedEffect(moving, animated) {
@@ -90,26 +110,18 @@ fun GlowCard(brand: AccentColors, moving: Boolean, key: String, income: BigDecim
         modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).drawWithCache {
             val unit = size.width / 361f
             val radius = 150f * unit
-            fun soft(color: Color, r: Float = radius) = Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), Offset.Zero, r)
             val base = lerp(Color.Black, brand.card, 0.82f)
-            val light = soft(lerp(brand.dark, brand.cardGlow, 0.88f))
-            val shade = soft(brand.cardShade)
-            val mid = soft(brand.cardGlow.copy(alpha = 0.7f))
-            val glow = soft(pulseColor, 190f * unit)
             val dark = Brush.verticalGradient(0.34f to Color.Transparent, 0.82f to Color.Black.copy(alpha = 0.29f))
             val w = size.width
             val h = size.height
             onDrawBehind {
                 fun swing(seconds: Float) = (0.5f - 0.5f * cos(PI * time.floatValue / seconds)).toFloat()
                 drawRect(base)
-                swing(17f).let { blob(shade, Offset(40f * unit, h - 20f * unit), radius, Offset(130f * unit * it, -50f * unit * it), 1f + 0.2f * it) }
-                swing(21f).let { blob(mid, Offset(w * 0.1f + radius, 30f * unit), radius, Offset(110f * unit * it, 80f * unit * it), 1f - 0.2f * it) }
-                swing(13f).let { blob(light, Offset(w - 60f * unit, 0f), radius, Offset(-120f * unit * it, 60f * unit * it), 1f + 0.25f * it) }
+                swing(17f).let { blob(shade, (40f + 130f * it) * unit, h - (20f + 50f * it) * unit, radius * (1f + 0.2f * it)) }
+                swing(21f).let { blob(mid, w * 0.1f + radius + 110f * unit * it, (30f + 80f * it) * unit, radius * (1f - 0.2f * it)) }
+                swing(13f).let { blob(light, w - (60f + 120f * it) * unit, 60f * unit * it, radius * (1f + 0.25f * it)) }
                 val p = pulse.value
-                if (p > 0f && p < 1f) withTransform({
-                    translate(w / 2, h)
-                    (0.3f + 1.05f * p).let { scale(it, it, Offset.Zero) }
-                }) { drawCircle(glow, 190f * unit, Offset.Zero, alpha = if (p < 0.25f) 0.8f * p / 0.25f else 0.8f * (1f - p) / 0.75f) }
+                if (p > 0f && p < 1f) blob(glow, w / 2, h, 190f * unit * (0.3f + 1.05f * p), if (p < 0.25f) 0.8f * p / 0.25f else 0.8f * (1f - p) / 0.75f)
                 drawRect(dark)
             }
         },
