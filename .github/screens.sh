@@ -10,3 +10,26 @@ adb logcat -d -s Walkthrough AndroidRuntime | tail -n 200 > shots/log.txt || tru
 for f in shots/*.png; do convert "$f" -resize 540x "${f%.png}.jpg" && rm "$f"; done || true
 ls -la shots
 grep -q "^OK" result.txt
+
+adb uninstall $P.test
+adb uninstall $P
+SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+$SIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-release-unsigned.apk
+adb install release.apk
+adb logcat -c
+open() { adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6; }
+snap() { adb exec-out screencap -p > "shots/release-$1.png"; }
+open; snap 1
+for i in 1 2 3 4 5 6 7; do adb shell input tap 540 2157; sleep 2; done
+snap 2
+adb shell input tap 540 2211; sleep 1
+adb shell input tap 400 1721; sleep 2
+adb shell input tap 540 1740; adb shell input tap 540 2027; sleep 1
+snap 3
+adb shell input tap 540 2187; sleep 3
+snap 4
+adb shell am force-stop $P
+open; snap 5
+adb logcat -d -s AndroidRuntime:E > shots/release-log.txt
+adb shell pidof $P
+! grep -q "FATAL" shots/release-log.txt

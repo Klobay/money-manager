@@ -165,7 +165,7 @@ private fun GoalSheet(vm: AppViewModel, id: String) {
             Ring(view.progress.percent.toFloat() / 100f, hueFor(id), 172.dp, 16.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val shown = fullMoney(view.progress.saved, goal.currency)
-                    RawText(shown, style = Type.figure.fit(shown, 10), maxLines = 1)
+                    RawText(shown, style = Type.figure.fit(shown, 8), maxLines = 1)
                     Text("of ${fullMoney(goal.target, goal.currency)}", style = Type.small, color = colors.dim)
                 }
             }

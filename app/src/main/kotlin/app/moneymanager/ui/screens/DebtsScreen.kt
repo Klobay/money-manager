@@ -106,7 +106,7 @@ private fun DebtSheet(vm: AppViewModel, id: String) {
             Ring(view.fraction(), hueFor(name), 172.dp, 16.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val shown = fullMoney(view.summary.outstanding, debt.currency)
-                    RawText(shown, style = Type.figure.fit(shown, 10), maxLines = 1)
+                    RawText(shown, style = Type.figure.fit(shown, 8), maxLines = 1)
                     Text("left of ${fullMoney(view.summary.original, debt.currency)}", style = Type.small, color = colors.dim)
                 }
             }
