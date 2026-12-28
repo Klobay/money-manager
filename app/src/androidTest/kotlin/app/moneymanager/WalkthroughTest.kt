@@ -199,9 +199,9 @@ class WalkthroughTest {
                 step("person") { tapText("Yacine"); see("Laptop repair") }
                 step("person-scrolled") { rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Olives")) }
                 step("face-picker") { rule.onAllNodes(hasScrollAction()).onLast().performScrollToIndex(0); tapTag("face") }
-                step("face-chosen") { tapTag("face-cap"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().people.any { it.name == "Yacine" && it.avatar == "cap" } } } }
+                step("face-chosen") { tapTag("face-cap"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().personRecords.any { it.name == "Yacine" && it.avatar == "cap" } } } }
                 step("person-close") { back() }
-                val faces = runBlocking { app.repository.snapshot().people.map { it.avatar } }
+                val faces = runBlocking { app.repository.snapshot().personRecords.map { it.avatar } }
                 if (faces.any { it == null } || faces.toSet().size != faces.size) failures += "faces: $faces"
             }
             if (name == "accounts") {
@@ -326,8 +326,8 @@ class WalkthroughTest {
         assertEquals(before.transactions.sortedBy { it.id }, after.transactions.sortedBy { it.id })
         assertEquals(before.recurring.sortedBy { it.id }, after.recurring.sortedBy { it.id })
         assertEquals(before.allocations.sortedBy { it.id }, after.allocations.sortedBy { it.id })
-        assertEquals(before.people.sortedBy { it.id }, after.people.sortedBy { it.id })
-        assertEquals(before.accounts.sortedBy { it.id }, after.accounts.sortedBy { it.id })
+        assertEquals(before.personRecords.sortedBy { it.id }, after.personRecords.sortedBy { it.id })
+        assertEquals(before.accountRecords.sortedBy { it.id }, after.accountRecords.sortedBy { it.id })
         assertTrue(runBlocking { app.settings.prefs.first().onboardingComplete })
 
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
