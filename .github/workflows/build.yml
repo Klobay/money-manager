@@ -16,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -40,6 +42,11 @@ jobs:
         with:
           name: money-manager
           path: app/build/outputs/apk/release/*.apk
+      - run: |
+          mkdir out && cp app/build/outputs/apk/release/*.apk out/
+          cd out && git init -q -b builds && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Signed app for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds
 
   screens:
     runs-on: ubuntu-latest
