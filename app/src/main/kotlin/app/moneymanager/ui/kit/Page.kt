@@ -88,7 +88,9 @@ fun Page(
                 )
             ) {
                 item(key = "page-title", contentType = "title") {
-                    if (header != null) header()
+                    if (header != null) Box(Modifier.graphicsLayer {
+                        alpha = if (state.firstVisibleItemIndex > 0) 0f else 1f - (state.firstVisibleItemScrollOffset / 26.dp.toPx()).coerceIn(0f, 1f)
+                    }) { header() }
                     else if (largeTitle) Text(
                         title, style = Type.large, translate = translateTitle,
                         modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp).semantics { heading() }

@@ -112,7 +112,7 @@ fun PersonScreen(vm: AppViewModel, id: String, open: (String) -> Unit, onBack: (
             Group {
                 figures.forEachIndexed { i, (label, totals, tint) ->
                     val parts = ArrayList<String>()
-                    for ((currency, value) in totals) parts.add(fullMoney(value, currency))
+                    for ((currency, value) in totals) parts.add(fullMoney(if (label == "Spent from their money") value.negate() else value, currency))
                     ListRow(label, value = parts.joinToString("  "), valueColor = tint ?: colors.ink, valueStyle = Type.bodyStrong, divider = i > 0, dividerInset = 16.dp, minHeight = 54.dp, titleStyle = Type.body)
                 }
             }

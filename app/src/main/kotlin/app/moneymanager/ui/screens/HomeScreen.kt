@@ -54,7 +54,7 @@ fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll:
         item(key = "balance", contentType = "balance") {
             Column {
                 BalanceCard(vm, prefs, home)
-                books?.takeIf { it.openAccounts.size > 1 && home?.empty == false }?.let { AccountStrip(it, prefs.homeCurrency, open) }
+                books?.takeIf { it.openAccounts.size > 1 && it.usesAccounts }?.let { AccountStrip(it, prefs.homeCurrency, open) }
             }
         }
         if (home == null) return@Page
@@ -130,7 +130,7 @@ fun LazyListScope.allocationRows(items: List<AllocationView>, open: (String) -> 
             leading = {
                 val shown = if (a.allocation.status == AllocationStatus.ACTIVE) fraction else 0f
                 if (a.person != null && showPerson) FaceRing(a.person.name, a.person.avatar, shown)
-                else Ring(shown, hueFor(a.personName ?: a.allocation.id), 48.dp, 3.5.dp) { RawText(initial(a.allocation.title), style = Type.bodyStrong) }
+                else Ring(shown, hueFor(a.personName ?: a.allocation.id), 48.dp, 3.5.dp) { Glyph(R.drawable.ic_wallet, colors.ink, size = 19.dp) }
             }
         ) { open("allocation/${a.allocation.id}") }
     }

@@ -40,6 +40,7 @@ data class Books(
     val accountsById: Map<String, Account> = accounts.associateBy { it.id }
     val openAccounts: List<Account> = accounts.filter { !it.archived }
     val balances: Map<String, CurrencyTotals> = Accounts.balances(accounts, allocations, transactions, summaries)
+    val usesAccounts: Boolean = balances.any { (id, totals) -> id != Accounts.DEFAULT && totals.isNotEmpty() }
 
     fun account(id: String?): Account? = accountsById[Accounts.resolve(id, accountsById.keys)]
 }

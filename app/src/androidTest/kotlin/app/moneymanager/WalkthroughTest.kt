@@ -248,15 +248,23 @@ class WalkthroughTest {
             rule.waitForIdle()
         }
         step("source") { back(); rule.waitForIdle(); tapLabel("Add"); tapText("Expense"); rule.waitForIdle(); tapTag("source") }
-        step("source-picked") { tapText("BaridiMob"); type("500"); tapTag("save"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().transactions.any { it.amount.compareTo(BigDecimal(500)) == 0 && it.accountId == "acc-baridimob" } } } }
+        step("source-picked") { rule.onAllNodesWithText("BaridiMob").onLast().performClick(); rule.waitForIdle(); type("500"); tapTag("save"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().transactions.any { it.amount.compareTo(BigDecimal(500)) == 0 && it.accountId == "acc-baridimob" } } } }
         step("home-accounts") {}
         step("more-again") { tapLabel("More") }
         step("arabic") { runBlocking { app.settings.setLanguage(AppLanguage.ARABIC) }; back() }
         step("arabic-expense") { rule.onAllNodesWithContentDescription("إضافة").onLast().performClick(); tapText("مصروف") }
-        step("arabic-close") { back() }
+        step("arabic-source") { tapTag("source") }
+        step("arabic-close") { back(); rule.waitForIdle(); back() }
+        step("arabic-accounts") { rule.onAllNodesWithContentDescription("المزيد").onLast().performClick(); rule.waitForIdle(); tapText("الحسابات") }
+        step("arabic-move") { tapText("نقل المال") }
+        step("arabic-person") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); tapText("الأشخاص"); rule.waitForIdle(); tapText("Yacine") }
+        step("arabic-back") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); back() }
         step("light") { runBlocking { app.settings.setLanguage(AppLanguage.ENGLISH); app.settings.setTheme(ThemeMode.LIGHT) } }
         step("light-expense") { tapLabel("Add"); tapText("Expense") }
         step("light-close") { back() }
+        step("light-person") { tapLabel("More"); rule.waitForIdle(); tapText("People"); rule.waitForIdle(); tapText("Mama") }
+        step("light-faces") { tapTag("face") }
+        step("light-faces-close") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); back(); rule.waitForIdle(); back() }
         step("light-reports") { tapText("Reports") }
 
         step("back-dark") { runBlocking { app.settings.setTheme(ThemeMode.DARK) }; tapText("Home") }
