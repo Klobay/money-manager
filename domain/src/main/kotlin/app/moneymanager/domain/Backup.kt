@@ -76,8 +76,8 @@ object Backup {
 
     private fun payload(d: BackupData): Map<String, Any?> = linkedMapOf(
         "people" to d.people, "categories" to d.categories, "accounts" to d.accounts, "notes" to d.notes,
-        "personRecords" to d.personRecords.map { mapOf("id" to it.id, "name" to it.name, "phone" to it.phone, "label" to it.label, "notes" to it.notes, "archived" to it.archived) },
-        "accountRecords" to d.accountRecords.map { mapOf("id" to it.id, "name" to it.name, "type" to it.type) },
+        "personRecords" to d.personRecords.map { mapOf("id" to it.id, "name" to it.name, "phone" to it.phone, "label" to it.label, "notes" to it.notes, "archived" to it.archived, "avatar" to it.avatar, "photo" to it.photo) },
+        "accountRecords" to d.accountRecords.map { mapOf("id" to it.id, "name" to it.name, "type" to it.type, "archived" to it.archived) },
         "categoryRecords" to d.categoryRecords.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "icon" to it.icon, "colorHex" to it.colorHex, "archived" to it.archived) },
         "allocations" to d.allocations.map {
             mapOf(
@@ -120,7 +120,7 @@ object Backup {
         "recurring" to d.recurring.map {
             mapOf(
                 "id" to it.id, "type" to it.type.name, "amount" to it.amount.toPlainString(), "currency" to it.currency, "description" to it.description,
-                "categoryId" to it.categoryId, "every" to it.every.name, "start" to it.start.toString(), "next" to it.next.toString(), "paused" to it.paused
+                "categoryId" to it.categoryId, "every" to it.every.name, "start" to it.start.toString(), "next" to it.next.toString(), "paused" to it.paused, "accountId" to it.accountId
             )
         }
     )
@@ -168,13 +168,13 @@ object Backup {
                 )
             },
             rates = rows("rates").map { ExchangeRate(it.req("from"), it.req("to"), it.dec("rate"), LocalDate.parse(it.req("asOf")), it.s("source") ?: "manual") },
-            personRecords = rows("personRecords").map { Person(it.req("id"), it.req("name"), it.s("phone"), it.s("label"), it.s("notes"), it.b("archived")) },
-            accountRecords = rows("accountRecords").map { Account(it.req("id"), it.req("name"), it.req("type")) },
+            personRecords = rows("personRecords").map { Person(it.req("id"), it.req("name"), it.s("phone"), it.s("label"), it.s("notes"), it.b("archived"), it.s("avatar"), it.s("photo")) },
+            accountRecords = rows("accountRecords").map { Account(it.req("id"), it.req("name"), it.req("type"), it.b("archived")) },
             categoryRecords = rows("categoryRecords").map { Category(it.req("id"), it.req("name"), it.req("kind"), it.req("icon"), it.req("colorHex"), it.b("archived")) },
             recurring = rows("recurring").map {
                 Recurring(
                     it.req("id"), TxType.valueOf(it.req("type")), it.dec("amount"), it.req("currency"), it.s("description") ?: "", it.s("categoryId"),
-                    RepeatEvery.valueOf(it.req("every")), LocalDate.parse(it.req("start")), LocalDate.parse(it.req("next")), it.b("paused")
+                    RepeatEvery.valueOf(it.req("every")), LocalDate.parse(it.req("start")), LocalDate.parse(it.req("next")), it.b("paused"), it.s("accountId")
                 )
             }
         )

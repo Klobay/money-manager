@@ -67,6 +67,9 @@ private fun RepeatSheet(vm: AppViewModel, prefs: Prefs, rule: Recurring?) {
     val kind = if (type == TxType.EXPENSE) "EXPENSE" else "INCOME"
     val quick by vm.quickLabels.collectAsStateWithLifecycle()
     val parsed = Money.parse(amount)
+    val books by vm.books.collectAsStateWithLifecycle()
+    var picked by remember { mutableStateOf(rule?.accountId) }
+    val account = picked ?: vm.lastAccount(type)
 
     fun build(paused: Boolean): Recurring {
         val changed = rule == null || start != rule.next || every != rule.every
@@ -76,7 +79,7 @@ private fun RepeatSheet(vm: AppViewModel, prefs: Prefs, rule: Recurring?) {
         val category = if (rule != null && rule.description == name.trim() && rule.type == type) rule.categoryId else vm.categoryFor(name, kind) ?: fallback
         return Recurring(
             rule?.id ?: UUID.randomUUID().toString(), type, parsed!!, currency, name.trim(), category, every, first,
-            RecurringEngine.firstOnOrAfter(first, every, maxOf(from, LocalDate.now())), paused
+            RecurringEngine.firstOnOrAfter(first, every, maxOf(from, LocalDate.now())), paused, account
         )
     }
 
@@ -96,6 +99,7 @@ private fun RepeatSheet(vm: AppViewModel, prefs: Prefs, rule: Recurring?) {
         }
         CurrencySegment(currency) { currency = it }
         Segmented(listOf("Daily", "Weekly", "Monthly", "Yearly"), every.ordinal) { every = RepeatEvery.entries[it] }
+        AccountChoice("Account", books?.openAccounts.orEmpty(), account) { picked = it }
         if (rule != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Box(Modifier.height(44.dp).tap(parsed != null && name.isNotBlank()) {
                 vm.saveRecurring(build(!rule.paused))

@@ -1,9 +1,12 @@
 package app.moneymanager.ui.screens
 
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.text.style.TextOverflow
 import app.moneymanager.data.Books
+import app.moneymanager.domain.DaySummary
+import app.moneymanager.domain.Transaction
 import app.moneymanager.ui.ActivityFilter
 import app.moneymanager.ui.i18n.LocalArabic
 import app.moneymanager.ui.i18n.appLocale
@@ -21,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneymanager.R
@@ -60,27 +64,31 @@ fun ActivityScreen(vm: AppViewModel, open: (String) -> Unit, onBack: (() -> Unit
         if (current.days.isEmpty()) item(key = "none") {
             if (current.hasAny) EmptyNote("No results", if (filter.on) "Try other filters." else "Try a different search.") else EmptyNote("No transactions yet", "Income and expenses you add will show up here.")
         }
-        current.days.forEach { day ->
-            item(key = "day-${day.date}", contentType = "day") {
-                Text(dayLabel(day.date), style = Type.bodyStrong, translate = false, modifier = Modifier.animateItem().padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
-            }
-            val received = day.allocationsReceived
-            received.forEachIndexed { i, a ->
-                item(key = "received-${a.id}", contentType = "transaction") {
-                    ListRow(
-                        a.title, Modifier.animateItem().clip(groupShape(i == 0, i == received.lastIndex && day.items.isEmpty())).background(colors.group),
-                        subtitle = a.personId?.let { books?.peopleById?.get(it)?.name }?.let { "From $it" } ?: "Money received",
-                        value = signedMoney(a.originalAmount, false, a.currency), valueColor = colors.positive, divider = i > 0, translateTitle = false,
-                        leading = { GlyphCircle(R.drawable.ic_people, colors.brand.cardGlow) }
-                    ) { open("allocation/${a.id}") }
-                }
-            }
-            transactionRows("day", day.items, books, offset = received.size) { t ->
-                prefs?.let { p -> overlays.show { EntrySheet(vm, p, modeFor(t.type), edit = t) } }
-            }
-        }
+        dayRows(current.days, books, open) { t -> prefs?.let { p -> overlays.show { EditSheet(vm, p, t) } } }
     }
     DisposableEffect(Unit) { onDispose { vm.search.value = ""; vm.filter.value = ActivityFilter() } }
+}
+
+fun LazyListScope.dayRows(
+    days: List<DaySummary>, books: Books?, open: (String) -> Unit, firstTop: Dp = 24.dp, showOwner: Boolean = true, account: String? = null, onEdit: (Transaction) -> Unit
+) {
+    days.forEachIndexed { n, day ->
+        item(key = "day-${day.date}", contentType = "day") {
+            Text(dayLabel(day.date), style = Type.bodyStrong, translate = false, modifier = Modifier.animateItem().padding(start = 4.dp, top = if (n == 0) firstTop else 24.dp, bottom = 8.dp))
+        }
+        val received = day.allocationsReceived
+        received.forEachIndexed { i, a ->
+            item(key = "received-${a.id}", contentType = "transaction") {
+                ListRow(
+                    a.title, Modifier.animateItem().clip(groupShape(i == 0, i == received.lastIndex && day.items.isEmpty())).background(colors.group),
+                    subtitle = a.personId?.takeIf { showOwner }?.let { books?.peopleById?.get(it)?.name }?.let { "From $it" } ?: "Money received",
+                    value = signedMoney(a.originalAmount, false, a.currency), valueColor = colors.positive, divider = i > 0, translateTitle = false,
+                    leading = { GlyphCircle(R.drawable.ic_people, colors.brand.cardGlow) }
+                ) { open("allocation/${a.id}") }
+            }
+        }
+        transactionRows("day", day.items, books, showOwner, received.size, account, onEdit)
+    }
 }
 
 @Composable

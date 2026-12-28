@@ -13,8 +13,8 @@ android {
         applicationId = "com.merqace.moneymanager"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "1.1.0"
+        versionCode = 32
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

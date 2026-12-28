@@ -1,7 +1,7 @@
 package app.moneymanager.domain
 
-data class Person(val id: String, val name: String, val phone: String? = null, val label: String? = null, val notes: String? = null, val archived: Boolean = false)
-data class Account(val id: String, val name: String, val type: String)
+data class Person(val id: String, val name: String, val phone: String? = null, val label: String? = null, val notes: String? = null, val archived: Boolean = false, val avatar: String? = null, val photo: String? = null)
+data class Account(val id: String, val name: String, val type: String, val archived: Boolean = false)
 data class Category(val id: String, val name: String, val kind: String, val icon: String, val colorHex: String, val archived: Boolean = false)
 
 object DefaultCatalog {
@@ -43,11 +43,8 @@ object DefaultCatalog {
 
     val accounts = listOf(
         Account("acc-cash", "Cash", "CASH"),
-        Account("acc-bank", "Bank Account", "BANK"),
-        Account("acc-transfer", "Bank Transfer", "BANK_TRANSFER"),
-        Account("acc-card", "Debit / Credit Card", "CARD"),
         Account("acc-baridimob", "BaridiMob", "LOCAL"),
-        Account("acc-other", "Other", "OTHER")
+        Account("acc-ccp", "CCP", "BANK")
     )
 
     const val DEFAULT_EXPENSE_CATEGORY = "cat-other-expense"

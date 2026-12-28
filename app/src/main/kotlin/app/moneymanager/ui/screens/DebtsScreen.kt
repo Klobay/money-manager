@@ -29,6 +29,10 @@ import androidx.compose.material3.Text as RawText
 private fun DebtView.fraction(): Float = if (summary.original.signum() == 0) 0f else (summary.repaid.toDouble() / summary.original.toDouble()).toFloat()
 
 @Composable
+fun DebtView.dueText(): String =
+    debt.dueDate?.let { "${tr(if (summary.status == DebtStatus.OVERDUE) "Overdue" else "Due")} ${dayLabel(it)}" } ?: tr("No due date")
+
+@Composable
 fun DebtsScreen(vm: AppViewModel, prefs: Prefs, onBack: (() -> Unit)?) {
     val state by vm.debts.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
@@ -63,11 +67,11 @@ private fun LazyListScope.section(vm: AppViewModel, title: String, items: List<D
                 items.forEachIndexed { i, d ->
                     val name = d.personName ?: tr("Unknown person")
                     ListRow(
-                        name, subtitle = d.debt.dueDate?.let { "${tr(if (d.summary.status == DebtStatus.OVERDUE) "Overdue" else "Due")} ${dayLabel(it)}" } ?: d.debt.description.ifBlank { tr("No due date") },
+                        name, subtitle = d.debt.dueDate?.let { d.dueText() } ?: d.debt.description.ifBlank { tr("No due date") },
                         value = shortMoney(if (settled) d.summary.original else d.summary.outstanding, d.debt.currency),
                         valueColor = if (d.summary.status == DebtStatus.OVERDUE) colors.negative else if (settled) colors.dim else colors.ink,
                         valueStyle = Type.bodyStrong, titleStyle = Type.bodyStrong, divider = i > 0, minHeight = 68.dp, translateTitle = false,
-                        leading = { Ring(d.fraction(), hueFor(name), 44.dp, 4.dp) { RawText(initial(name), style = Type.bodyStrong) } }
+                        dividerInset = 76.dp, leading = { FaceRing(name, d.person?.avatar, d.fraction()) }
                     ) { overlays.show { DebtSheet(vm, d.debt.id) } }
                 }
             }
@@ -76,7 +80,7 @@ private fun LazyListScope.section(vm: AppViewModel, title: String, items: List<D
 }
 
 @Composable
-private fun DebtSheet(vm: AppViewModel, id: String) {
+fun DebtSheet(vm: AppViewModel, id: String) {
     val all by vm.debts.collectAsStateWithLifecycle()
     val overlays = LocalOverlays.current
     val view = all?.firstOrNull { it.debt.id == id } ?: return

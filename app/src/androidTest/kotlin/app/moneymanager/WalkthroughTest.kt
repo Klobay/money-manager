@@ -160,7 +160,7 @@ class WalkthroughTest {
 
         step("add-menu") { tapLabel("Add") }
         step("expense-empty") { tapText("Expense") }
-        step("expense-typed") { type("1250") }
+        step("expense-typed") { type("1000+250") }
         step("expense-saved") { tapTag("save"); see("1,250") }
         step("received-sheet") { tapLabel("Add"); tapText("Money received") }
         step("close-sheet") { back() }
@@ -190,10 +190,35 @@ class WalkthroughTest {
         step("debt-new-close") { back() }
         step("reports") { tapText("Reports") }
         step("more") { tapText("Home"); rule.waitForIdle(); tapLabel("More") }
-        for ((name, title) in listOf("people" to "People", "budgets" to "Budgets", "goals" to "Goals", "categories" to "Categories", "labels-list" to "Labels", "finished" to "Finished", "about" to "About", "repeating" to "Repeating", "notices" to "Notifications", "export" to "Export to Excel", "backup" to "Backup and restore", "settings" to "Settings")) {
+        for ((name, title) in listOf("people" to "People", "accounts" to "Accounts", "budgets" to "Budgets", "goals" to "Goals", "categories" to "Categories", "labels-list" to "Labels", "finished" to "Finished", "about" to "About", "repeating" to "Repeating", "notices" to "Notifications", "export" to "Export to Excel", "backup" to "Backup and restore", "settings" to "Settings")) {
             step(name) {
                 rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText(title))
                 tapText(title)
+            }
+            if (name == "people") {
+                step("person") { tapText("Yacine"); see("Laptop repair") }
+                step("person-scrolled") { rule.onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Olives")) }
+                step("face-picker") { rule.onAllNodes(hasScrollAction()).onLast().performScrollToIndex(0); tapTag("face") }
+                step("face-chosen") { tapTag("face-cap"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().personRecords.any { it.name == "Yacine" && it.avatar == "cap" } } } }
+                step("person-close") { back() }
+                val faces = runBlocking { app.repository.snapshot().personRecords.map { it.avatar } }
+                if (faces.any { it == null } || faces.toSet().size != faces.size) failures += "faces: $faces"
+            }
+            if (name == "accounts") {
+                step("move") { tapText("Move money") }
+                step("move-typed") { rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("20000") }
+                step("moved") { tapText("Save"); see("20,000") }
+                step("account") { tapText("BaridiMob") }
+                step("account-entry") { tapText("Cash to BaridiMob") }
+                step("account-entry-close") { back() }
+                step("account-close") { back() }
+                val b = runBlocking { app.repository.snapshotBooks() }
+                val sum = b.balances.values.mapNotNull { it["DZD"] }.fold(BigDecimal.ZERO, BigDecimal::add)
+                val available = Ledger.summary(b.allocations, b.transactions, emptyList(), null, LocalDate.now()).availableBalance["DZD"] ?: BigDecimal.ZERO
+                if (sum.compareTo(available) != 0) failures += "accounts add up to $sum, balance is $available"
+                if ((b.balances["acc-baridimob"]?.get("DZD") ?: BigDecimal.ZERO).compareTo(BigDecimal(20000)) != 0) failures += "BaridiMob holds ${b.balances}"
+                step("account-new") { tapLabel("New account") }
+                step("account-new-close") { back() }
             }
             if (name == "goals") {
                 step("goal") { tapText("Laptop") }
@@ -222,12 +247,24 @@ class WalkthroughTest {
             runCatching { back() }
             rule.waitForIdle()
         }
+        step("source") { back(); rule.waitForIdle(); tapLabel("Add"); tapText("Expense"); rule.waitForIdle(); tapTag("source") }
+        step("source-picked") { rule.onAllNodesWithText("BaridiMob").onLast().performClick(); rule.waitForIdle(); type("500"); tapTag("save"); rule.waitUntil(5000) { runBlocking { app.repository.snapshot().transactions.any { it.amount.compareTo(BigDecimal(500)) == 0 && it.accountId == "acc-baridimob" } } } }
+        step("home-accounts") {}
+        step("more-again") { tapLabel("More") }
         step("arabic") { runBlocking { app.settings.setLanguage(AppLanguage.ARABIC) }; back() }
         step("arabic-expense") { rule.onAllNodesWithContentDescription("إضافة").onLast().performClick(); tapText("مصروف") }
-        step("arabic-close") { back() }
+        step("arabic-source") { tapTag("source") }
+        step("arabic-close") { back(); rule.waitForIdle(); back() }
+        step("arabic-accounts") { rule.onAllNodesWithContentDescription("المزيد").onLast().performClick(); rule.waitForIdle(); tapText("الحسابات") }
+        step("arabic-move") { tapText("نقل المال") }
+        step("arabic-person") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); tapText("الأشخاص"); rule.waitForIdle(); tapText("Yacine") }
+        step("arabic-back") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); back() }
         step("light") { runBlocking { app.settings.setLanguage(AppLanguage.ENGLISH); app.settings.setTheme(ThemeMode.LIGHT) } }
         step("light-expense") { tapLabel("Add"); tapText("Expense") }
         step("light-close") { back() }
+        step("light-person") { tapLabel("More"); rule.waitForIdle(); tapText("People"); rule.waitForIdle(); tapText("Mama") }
+        step("light-faces") { tapTag("face") }
+        step("light-faces-close") { back(); rule.waitForIdle(); back(); rule.waitForIdle(); back(); rule.waitForIdle(); back() }
         step("light-reports") { tapText("Reports") }
 
         step("back-dark") { runBlocking { app.settings.setTheme(ThemeMode.DARK) }; tapText("Home") }
@@ -297,6 +334,8 @@ class WalkthroughTest {
         assertEquals(before.transactions.sortedBy { it.id }, after.transactions.sortedBy { it.id })
         assertEquals(before.recurring.sortedBy { it.id }, after.recurring.sortedBy { it.id })
         assertEquals(before.allocations.sortedBy { it.id }, after.allocations.sortedBy { it.id })
+        assertEquals(before.personRecords.sortedBy { it.id }, after.personRecords.sortedBy { it.id })
+        assertEquals(before.accountRecords.sortedBy { it.id }, after.accountRecords.sortedBy { it.id })
         assertTrue(runBlocking { app.settings.prefs.first().onboardingComplete })
 
         assertTrue(failures.joinToString("\n"), failures.isEmpty())

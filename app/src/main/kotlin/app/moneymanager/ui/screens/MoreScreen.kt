@@ -35,6 +35,7 @@ import app.moneymanager.ui.theme.colors as brandColors
 private class MoreItem(val label: String, val route: String, @DrawableRes val icon: Int, val color: Color)
 
 private val manage = listOf(
+    MoreItem("Accounts", "accounts", R.drawable.ic_card, Color(0xFF1F9D78)),
     MoreItem("People", "people", R.drawable.ic_people, Color(0xFF0A7CF0)),
     MoreItem("Budgets", "budgets", R.drawable.ic_wallet, Color(0xFF25A34A)),
     MoreItem("Goals", "goals", R.drawable.ic_flag, Color(0xFFDD7A10)),

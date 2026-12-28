@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AllocationEntity::class, DebtEntity::class, BudgetEntity::class, GoalEntity::class,
         NoteEntity::class, ExchangeRateEntity::class, RecurringEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,3 +32,12 @@ val Migration1To2 = object : Migration(1, 2) {
         )
     }
 }
+
+val Migration2To3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `people` ADD COLUMN `avatar` TEXT")
+        db.execSQL("ALTER TABLE `recurring` ADD COLUMN `accountId` TEXT")
+    }
+}
+
+val Migrations = arrayOf(Migration1To2, Migration2To3)

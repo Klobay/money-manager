@@ -11,7 +11,8 @@ data class PersonEntity(
     val phone: String? = null,
     val label: String? = null,
     val notes: String? = null,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val avatar: String? = null
 )
 
 @Entity(tableName = "accounts")
@@ -139,5 +140,6 @@ data class RecurringEntity(
     val every: String,
     val start: String,
     val next: String,
-    val paused: Boolean
+    val paused: Boolean,
+    val accountId: String? = null
 )

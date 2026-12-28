@@ -79,7 +79,7 @@ fun MainScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit) {
                         "reports" -> ReportsScreen(vm, null)
                         "budgets" -> BudgetsScreen(vm, prefs, null)
                         "goals" -> GoalsScreen(vm, prefs, null)
-                        "people" -> PeopleScreen(vm, null)
+                        "people" -> PeopleScreen(vm, open, null)
                         else -> HomeScreen(vm, prefs, open) { if (tabs.any { it.route == "transactions" }) route = "transactions" else open("transactions") }
                     }
                 }

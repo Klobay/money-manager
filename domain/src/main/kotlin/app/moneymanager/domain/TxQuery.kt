@@ -51,7 +51,7 @@ object TxQuery {
 
     private fun haystack(t: Transaction, l: Lookup): String =
         listOfNotNull(
-            t.description, t.notes, t.personId?.let(l.people::get), t.categoryId?.let(l.categories::get), t.accountId?.let(l.accounts::get)
+            t.description, t.notes, t.personId?.let(l.people::get), t.categoryId?.let(l.categories::get), t.accountId?.let(l.accounts::get), t.toAccountId?.let(l.accounts::get)
         ).joinToString(" ").lowercase()
 
     fun groupByDay(txs: List<Transaction>, allocations: List<Allocation>, received: List<Allocation> = allocations): List<DaySummary> {

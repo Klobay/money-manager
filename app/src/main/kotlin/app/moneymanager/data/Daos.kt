@@ -112,7 +112,7 @@ interface DirectoryDao {
     @Query("SELECT * FROM categories WHERE archived = 0 ORDER BY sortOrder, name")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
-    @Query("SELECT * FROM accounts WHERE archived = 0 ORDER BY sortOrder, name")
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, name")
     fun observeAccounts(): Flow<List<AccountEntity>>
 
     @Query("SELECT * FROM budgets WHERE archived = 0 ORDER BY name COLLATE NOCASE")
@@ -133,8 +133,8 @@ interface DirectoryDao {
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun categoryCount(): Int
 
-    @Query("SELECT COUNT(*) FROM accounts")
-    suspend fun accountCount(): Int
+    @Query("SELECT accountId FROM transactions WHERE accountId IS NOT NULL UNION SELECT toAccountId FROM transactions WHERE toAccountId IS NOT NULL UNION SELECT accountId FROM allocations WHERE accountId IS NOT NULL")
+    suspend fun usedAccounts(): List<String>
 
     @Query("SELECT * FROM categories ORDER BY sortOrder, name") suspend fun categories(): List<CategoryEntity>
     @Query("SELECT * FROM accounts ORDER BY sortOrder, name") suspend fun accounts(): List<AccountEntity>

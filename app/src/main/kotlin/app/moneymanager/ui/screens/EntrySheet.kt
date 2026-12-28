@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.moneymanager.R
 import app.moneymanager.data.CategoryEntity
+import app.moneymanager.data.PersonEntity
 import app.moneymanager.data.Prefs
 import app.moneymanager.domain.*
 import app.moneymanager.ui.AppViewModel
@@ -67,22 +68,6 @@ private val kinds = listOf(
     AllocationKind.OTHER to "Other"
 )
 
-private fun typed(raw: String): String {
-    if (raw.isEmpty()) return "0"
-    val whole = raw.substringBefore('.').ifEmpty { "0" }
-    val grouped = whole.reversed().chunked(3).joinToString(",").reversed()
-    return if ('.' in raw) "$grouped.${raw.substringAfter('.')}" else grouped
-}
-
-private fun press(raw: String, key: Char): String = when {
-    key == '<' -> raw.dropLast(1)
-    key == '.' -> if ('.' in raw) raw else raw.ifEmpty { "0" } + "."
-    '.' in raw -> if (raw.substringAfter('.').length >= 2) raw else raw + key
-    raw == "0" -> key.toString()
-    raw.length >= 9 -> raw
-    else -> raw + key
-}
-
 @Composable
 fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: String? = null, edit: Transaction? = null) {
     val overlays = LocalOverlays.current
@@ -94,6 +79,7 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
     var description by rememberSaveable { mutableStateOf(edit?.description.orEmpty()) }
     var categoryId by rememberSaveable { mutableStateOf(edit?.categoryId) }
     var sourceId by rememberSaveable { mutableStateOf(edit?.allocationId ?: allocationId) }
+    var accountId by rememberSaveable { mutableStateOf(edit?.accountId ?: if (edit == null) vm.lastAccount(if (mode == EntryMode.INCOME) TxType.INCOME else TxType.EXPENSE) else null) }
     var person by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf(AllocationKind.ENTRUSTED) }
     var currency by rememberSaveable { mutableStateOf(edit?.currency ?: prefs.homeCurrency) }
@@ -105,7 +91,10 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
     val source = sourceId?.let { books?.allocationsById?.get(it) }
     val funding = mode == EntryMode.RECEIVED && source != null
     val shownCurrency = source?.currency ?: currency
-    val amount = Money.parse(raw)
+    val amount = Calc.value(raw)
+    val open = books?.openAccounts.orEmpty()
+    val account = books?.account(accountId)
+    val choosesAccount = mode != EntryMode.RECEIVED && open.size > 1
     val left = if (mode == EntryMode.EXPENSE && source != null) {
         val remaining = books?.summaries?.get(source.id)?.remaining ?: BigDecimal.ZERO
         remaining + (if (edit != null && edit.allocationId == source.id) edit.amount else BigDecimal.ZERO) - (amount ?: BigDecimal.ZERO)
@@ -138,7 +127,8 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
             val chosen = if (mode == EntryMode.RECEIVED) null else categoryId ?: vm.categoryFor(description, categoryKind) ?: fallback
             val tx = (edit ?: Transaction(id, type, value, shownCurrency, time)).copy(
                 amount = value, currency = shownCurrency, dateTime = time, description = description.trim(), categoryId = chosen,
-                allocationId = source?.id, personId = source?.personId ?: edit?.personId
+                allocationId = source?.id, personId = source?.personId ?: edit?.personId,
+                accountId = if (source != null || mode == EntryMode.RECEIVED) edit?.accountId else account?.id
             )
             if (edit != null) {
                 vm.update(tx)
@@ -186,11 +176,11 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
                 currency = Money.SUPPORTED[(Money.SUPPORTED.indexOf(currency) + 1) % Money.SUPPORTED.size]
             }
             Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.TopCenter) {
-                if (mode == EntryMode.EXPENSE) Row(
-                    Modifier.height(36.dp).tap { panel = Panel.SOURCE }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
+                if (mode == EntryMode.EXPENSE || choosesAccount) Row(
+                    Modifier.height(36.dp).semantics { testTag = "source" }.tap { panel = Panel.SOURCE }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     val tint = if (over) colors.negative else colors.dim
-                    RawText(source?.title ?: tr("My money"), style = Type.small, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    RawText(source?.title ?: if (choosesAccount) accountName(account) else tr("My money"), style = Type.small, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (left != null) {
                         RawText("·", style = Type.small, color = tint)
                         Text(if (over) "${Money.format(left.abs(), shownCurrency)} over" else "${Money.format(left, shownCurrency)} left", style = Type.small, color = tint, maxLines = 1)
@@ -216,7 +206,7 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
                     }
                 }
             }
-            Keypad(Modifier.padding(top = 14.dp)) { raw = press(raw, it) }
+            Keypad(Modifier.padding(top = 14.dp)) { raw = Calc.press(raw, it) }
             PrimaryButton(
                 if (over) "Save anyway" else "Save", Modifier.fillMaxWidth().padding(top = 8.dp).semantics { testTag = "save" }, enabled = amount != null && !saving,
                 container = if (over) colors.negative else colors.accent, content = if (over) colors.onNegative else colors.onAccent, onClick = ::save
@@ -234,7 +224,7 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
             PanelHeader(
                 when (lastPanel) {
                     Panel.LABEL -> "Label"
-                    Panel.SOURCE -> "Pay from"
+                    Panel.SOURCE -> if (mode == EntryMode.INCOME) "Add to" else "Pay from"
                     Panel.PURPOSE -> "What for?"
                     Panel.PERSON -> "From who?"
                     Panel.DATE -> "Date"
@@ -256,14 +246,21 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
                     }
                 )
                 Panel.SOURCE -> SourcePanel(
-                    books?.allocations.orEmpty().filter { it.status == AllocationStatus.ACTIVE || it.id == sourceId }.filter { edit == null || it.currency == edit.currency },
-                    { books?.summaries?.get(it)?.remaining ?: BigDecimal.ZERO }, sourceId
+                    if (choosesAccount) open else emptyList(), { books?.balances?.get(it)?.get(shownCurrency) ?: BigDecimal.ZERO }, account?.id, shownCurrency,
+                    if (mode == EntryMode.INCOME) emptyList()
+                    else books?.allocations.orEmpty().filter { it.status == AllocationStatus.ACTIVE || it.id == sourceId }.filter { edit == null || it.currency == edit.currency },
+                    { books?.summaries?.get(it)?.remaining ?: BigDecimal.ZERO }, sourceId, { it.personId?.let { p -> books?.peopleById?.get(p) } },
+                    onAccount = {
+                        accountId = it
+                        sourceId = null
+                        close()
+                    }
                 ) {
                     sourceId = it
                     close()
                 }
                 Panel.PURPOSE -> PurposePanel(description, kind, { description = it }) { kind = it }
-                Panel.PERSON -> PersonPanel(person, books?.people.orEmpty().map { it.name }, { person = it }) {
+                Panel.PERSON -> PersonPanel(person, books?.people.orEmpty(), { person = it }) {
                     person = it
                     close()
                 }
@@ -278,7 +275,8 @@ fun EntrySheet(vm: AppViewModel, prefs: Prefs, mode: EntryMode, allocationId: St
 
 @Composable
 private fun AmountLine(raw: String, mode: EntryMode, currency: String, fixed: Boolean, onCurrency: () -> Unit) {
-    val text = typed(raw)
+    val math = Calc.isMath(raw)
+    val text = if (math) Calc.value(raw)?.let { Money.number(it) } ?: "0" else Calc.shown(raw)
     val tint = if (raw.isEmpty()) colors.faint else if (mode == EntryMode.EXPENSE) colors.negative else colors.positive
     val sign = if (raw.isEmpty()) "" else if (mode == EntryMode.EXPENSE) "−" else "+"
     val size = when {
@@ -287,7 +285,13 @@ private fun AmountLine(raw: String, mode: EntryMode, currency: String, fixed: Bo
         else -> Type.entry.fontSize
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp).height(84.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.BottomCenter) {
+            if (math) RawText(
+                Calc.shown(raw), style = Type.headline.copy(fontWeight = Type.bodyMedium.fontWeight).fit(raw, 26), color = colors.dim, maxLines = 1,
+                modifier = Modifier.padding(horizontal = 12.dp).semantics { testTag = "sum" }
+            )
+        }
+        Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             RawText(sign + text, style = Type.entry.copy(fontSize = size), color = tint, maxLines = 1, modifier = Modifier.semantics { testTag = "amount" })
             Row(Modifier.height(44.dp).tap(!fixed, onCurrency).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RawText(currency, style = Type.title, color = colors.dim)
@@ -324,8 +328,8 @@ private fun RowScope.OptionPill(value: String?, placeholder: String, onClick: ()
 private fun Keypad(modifier: Modifier, onKey: (Char) -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth()) {
-            listOf("123", "456", "789", ".0<").forEach { row ->
-                Row { row.forEach { c -> Key(c, Modifier.weight(1f)) { onKey(c) } } }
+            listOf("123/", "456*", "789-", ".0<+").forEach { row ->
+                Row { row.forEach { c -> Key(c, Modifier.weight(if (Calc.isMath(c.toString())) 0.72f else 1f)) { onKey(c) } } }
             }
         }
     }
@@ -342,7 +346,13 @@ private fun Key(symbol: Char, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Box(Modifier.matchParentSize().graphicsLayer { alpha = shade.value }.clip(CircleShape).background(fill))
         if (symbol == '<') Glyph(R.drawable.ic_backspace_outline, colors.ink, size = 27.dp, label = "Delete")
-        else RawText(symbol.toString(), style = Type.key)
+        else when (symbol) {
+            '/' -> RawText("÷", style = Type.key, color = colors.accent)
+            '*' -> RawText("×", style = Type.key, color = colors.accent)
+            '-' -> RawText("−", style = Type.key, color = colors.accent)
+            '+' -> RawText("+", style = Type.key, color = colors.accent)
+            else -> RawText(symbol.toString(), style = Type.key)
+        }
     }
 }
 
@@ -392,14 +402,29 @@ private fun LabelPanel(
 }
 
 @Composable
-private fun SourcePanel(allocations: List<Allocation>, left: (String) -> BigDecimal, selected: String?, onPick: (String?) -> Unit) {
+private fun SourcePanel(
+    accounts: List<Account>, balance: (String) -> BigDecimal, account: String?, currency: String, allocations: List<Allocation>, left: (String) -> BigDecimal, selected: String?,
+    owner: (Allocation) -> PersonEntity?, onAccount: (String?) -> Unit, onPick: (String?) -> Unit
+) {
     LazyColumn(contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp)) {
-        item { Group(container = colors.fill) { ListRow("My money", minHeight = 56.dp, trailing = if (selected == null) ({ Tick() }) else null) { onPick(null) } } }
+        item {
+            Group(container = colors.fill) {
+                if (accounts.isEmpty()) ListRow("My money", minHeight = 56.dp, trailing = if (selected == null) ({ Tick() }) else null) { onPick(null) }
+                accounts.forEachIndexed { i, a ->
+                    ListRow(
+                        accountName(a), value = shortMoney(balance(a.id), currency), valueColor = colors.dim, divider = i > 0, minHeight = 58.dp, translateTitle = false,
+                        leading = { GlyphCircle(accountIcon(a), accountTint(a), 38.dp) }, trailing = if (selected == null && a.id == account) ({ Tick() }) else null
+                    ) { onAccount(a.id) }
+                }
+            }
+        }
         if (allocations.isNotEmpty()) item { Text("Held for others", style = Type.bodyStrong, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp)) }
         itemsIndexed(allocations, key = { _, a -> a.id }) { i, a ->
+            val person = owner(a)
             ListRow(
                 a.title, Modifier.clip(groupShape(i == 0, i == allocations.lastIndex)).background(colors.fill), value = shortMoney(left(a.id), a.currency), valueColor = colors.dim,
-                divider = i > 0, dividerInset = 16.dp, minHeight = 56.dp, translateTitle = false, trailing = if (a.id == selected) ({ Tick() }) else null
+                divider = i > 0, dividerInset = if (person != null) 68.dp else 16.dp, minHeight = 58.dp, translateTitle = false,
+                leading = if (person != null) ({ PersonFace(person.name, person.avatar, 38.dp) }) else null, trailing = if (a.id == selected) ({ Tick() }) else null
             ) { onPick(a.id) }
         }
     }
@@ -421,20 +446,15 @@ private fun PurposePanel(text: String, kind: AllocationKind, onText: (String) ->
 }
 
 @Composable
-private fun PersonPanel(text: String, people: List<String>, onText: (String) -> Unit, onPick: (String) -> Unit) {
+private fun PersonPanel(text: String, people: List<PersonEntity>, onText: (String) -> Unit, onPick: (String) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp)) {
         item { FormGroup { FieldRow("Name", text, onText, placeholder = "New person") } }
         if (people.isNotEmpty()) item { Spacer(Modifier.height(16.dp)) }
-        itemsIndexed(people, key = { _, p -> p }) { i, p ->
+        itemsIndexed(people, key = { _, p -> p.id }) { i, p ->
             ListRow(
-                p, Modifier.clip(groupShape(i == 0, i == people.lastIndex)).background(colors.fill), divider = i > 0, minHeight = 56.dp, translateTitle = false,
-                leading = { PersonBadge(p) }, trailing = if (p == text) ({ Tick() }) else null
-            ) { onPick(p) }
+                p.name, Modifier.clip(groupShape(i == 0, i == people.lastIndex)).background(colors.fill), divider = i > 0, minHeight = 56.dp, translateTitle = false,
+                leading = { PersonFace(p.name, p.avatar, 40.dp) }, trailing = if (p.name == text) ({ Tick() }) else null
+            ) { onPick(p.name) }
         }
     }
-}
-
-@Composable
-fun PersonBadge(name: String) {
-    Ring(1f, hueFor(name), 38.dp, 3.dp) { RawText(initial(name), style = Type.bodyStrong) }
 }
