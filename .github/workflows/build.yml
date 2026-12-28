@@ -43,8 +43,6 @@ jobs:
 
   screens:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -53,9 +51,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-      - run: |
-          set -o pipefail
-          mkdir -p shots && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain 2>&1 | tee shots/compile.txt
+      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
       - run: ./gradlew :app:assembleRelease --console=plain
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -74,10 +70,3 @@ jobs:
         with:
           name: screens
           path: shots
-      - if: always()
-        run: |
-          mkdir out && cp -r shots out/ 2>/dev/null || true
-          cp -r app/schemas out/ || true
-          cd out && git init -q -b builds && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test output for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" builds
