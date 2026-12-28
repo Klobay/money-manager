@@ -66,8 +66,9 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
         }
     ) {
         item(key = "from") {
-            Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (person != null) {
+                    PersonFace(person, allocation.personId?.let { current.peopleById[it]?.avatar }, 28.dp, Modifier.padding(end = 2.dp))
                     Text("From $person", color = colors.dim)
                     RawText("·", color = colors.dim)
                 }
@@ -101,7 +102,7 @@ fun AllocationScreen(vm: AppViewModel, id: String, onBack: () -> Unit) {
             }
         }
         if (history.isEmpty()) item(key = "none") { EmptyNote("No expenses yet") }
-        transactionRows("history", history, current, showOwner = false) { t -> overlays.show { EntrySheet(vm, prefs, modeFor(t.type), edit = t) } }
+        transactionRows("history", history, current, showOwner = false) { t -> overlays.show { EditSheet(vm, prefs, t) } }
     }
 }
 

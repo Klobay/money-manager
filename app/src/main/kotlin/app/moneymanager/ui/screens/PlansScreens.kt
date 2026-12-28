@@ -143,6 +143,8 @@ private fun GoalSheet(vm: AppViewModel, prefs: Prefs, id: String) {
     var adding by remember { mutableStateOf(true) }
     var amount by remember { mutableStateOf("") }
     val parsed = Money.parse(amount)
+    val books by vm.books.collectAsStateWithLifecycle()
+    var account by remember { mutableStateOf(vm.lastAccount(TxType.GOAL_CONTRIBUTION)) }
     val tooMuch = !adding && parsed != null && parsed > view.progress.saved
     fun status(next: GoalStatus) = vm.saveGoal(goal.copy(status = next))
     Column {
@@ -178,9 +180,10 @@ private fun GoalSheet(vm: AppViewModel, prefs: Prefs, id: String) {
             if (goal.status == GoalStatus.ACTIVE) Column(Modifier.padding(top = 18.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Segmented(listOf("Add", "Withdraw"), if (adding) 0 else 1) { adding = it == 0 }
                 FormGroup { FieldRow("Amount", amount, { amount = it }, number = true, placeholder = "0", suffix = goal.currency, error = amountError(amount) || tooMuch) }
+                AccountChoice(if (adding) "From" else "To", books?.openAccounts.orEmpty(), account) { account = it }
                 PrimaryButton("Save", Modifier.fillMaxWidth(), enabled = parsed != null && !tooMuch) {
                     val type = if (adding) TxType.GOAL_CONTRIBUTION else TxType.GOAL_WITHDRAWAL
-                    val tx = Transaction(UUID.randomUUID().toString(), type, parsed!!, goal.currency, LocalDateTime.now(), goalId = id)
+                    val tx = Transaction(UUID.randomUUID().toString(), type, parsed!!, goal.currency, LocalDateTime.now(), goalId = id, accountId = account)
                     vm.add(tx) { overlays.toast("Saved") { vm.remove(tx) } }
                     amount = ""
                 }
@@ -211,7 +214,7 @@ private fun GoalForm(vm: AppViewModel, prefs: Prefs, old: Goal?) {
 }
 
 @Composable
-fun PeopleScreen(vm: AppViewModel, onBack: (() -> Unit)?) {
+fun PeopleScreen(vm: AppViewModel, open: (String) -> Unit, onBack: (() -> Unit)?) {
     val state by vm.people.collectAsStateWithLifecycle()
     val overlays = LocalOverlays.current
     Page("People", onBack = onBack, trailing = { GlyphButton(R.drawable.ic_add_outline, "Add person", size = 30.dp) { overlays.show { PersonSheet(vm, null) } } }) {
@@ -223,54 +226,13 @@ fun PeopleScreen(vm: AppViewModel, onBack: (() -> Unit)?) {
                     val held = r.summary.remainingInTheirAllocations.entries.firstOrNull { it.value.signum() != 0 }
                     ListRow(
                         r.person.name, subtitle = r.person.label ?: r.person.phone, value = held?.let { shortMoney(it.value, it.key) }, valueStyle = Type.bodyStrong,
-                        titleStyle = Type.bodyStrong, divider = i > 0, minHeight = 66.dp, translateTitle = false, chevron = true, leading = { PersonBadge(r.person.name) }
-                    ) { overlays.show { PersonSheet(vm, r.person.id) } }
+                        titleStyle = Type.bodyStrong, divider = i > 0, dividerInset = 76.dp, minHeight = 68.dp, translateTitle = false, chevron = true,
+                        leading = { PersonFace(r.person.name, r.person.avatar, 48.dp) }
+                    ) { open("person/${r.person.id}") }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun PersonSheet(vm: AppViewModel, id: String?) {
-    val overlays = LocalOverlays.current
-    val all by vm.people.collectAsStateWithLifecycle()
-    val view = remember { all?.firstOrNull { it.person.id == id } }
-    var name by remember { mutableStateOf(view?.person?.name.orEmpty()) }
-    var label by remember { mutableStateOf(view?.person?.label.orEmpty()) }
-    var phone by remember { mutableStateOf(view?.person?.phone.orEmpty()) }
-    FormSheet(if (view == null) "Add person" else "Person", name.isNotBlank(), onSave = {
-        val base = view?.person ?: PersonEntity(UUID.randomUUID().toString(), name.trim())
-        vm.savePerson(base.copy(name = name.trim(), label = label.trim().ifBlank { null }, phone = phone.trim().ifBlank { null }))
-        overlays.dismiss()
-    }) {
-        view?.summary?.let { s ->
-            FormGroup {
-                PersonFigure("Still held for them", s.remainingInTheirAllocations, colors.ink, false)
-                PersonFigure("Spent from their money", s.spentFromTheirAllocations, colors.negative, true)
-                PersonFigure("They owe me", s.owedToMe, colors.positive, true)
-                PersonFigure("I owe them", s.iOweThem, colors.negative, true)
-            }
-        }
-        FormGroup {
-            FieldRow("Name", name, { name = it })
-            FieldRow("Relationship", label, { label = it }, divider = true)
-            FieldRow("Phone", phone, { phone = it }, divider = true, phone = true)
-        }
-        if (view != null) Box(Modifier.fillMaxWidth().height(44.dp).tap {
-            overlays.confirm("Delete person?", "Their records stay in the app but are no longer linked to this person.") {
-                vm.deletePerson(view.person.id)
-                overlays.dismiss()
-            }
-        }, contentAlignment = Alignment.Center) { Text("Delete", color = colors.negative) }
-    }
-}
-
-@Composable
-private fun PersonFigure(label: String, totals: CurrencyTotals, tint: Color, divider: Boolean) {
-    val parts = ArrayList<String>()
-    for ((currency, value) in totals) if (value.signum() != 0) parts.add(fullMoney(value, currency))
-    ListRow(label, value = if (parts.isEmpty()) "0" else parts.joinToString("  "), valueColor = if (parts.isEmpty()) colors.dim else tint, divider = divider, dividerInset = 16.dp, minHeight = 50.dp, titleStyle = Type.body)
 }
 
 private val iconChoices = listOf(

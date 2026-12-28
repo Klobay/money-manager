@@ -61,6 +61,7 @@ fun Page(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     translateTitle: Boolean = true,
+    largeTitle: Boolean = true,
     washFirst: Color = colors.brand.cardGlow.copy(alpha = if (colors.dark) 0.40f else 0.12f),
     washSecond: Color = colors.brand.cardShade.copy(alpha = if (colors.dark) 0.36f else 0.08f),
     state: LazyListState = rememberLazyListState(),
@@ -88,7 +89,7 @@ fun Page(
             ) {
                 item(key = "page-title", contentType = "title") {
                     if (header != null) header()
-                    else Text(
+                    else if (largeTitle) Text(
                         title, style = Type.large, translate = translateTitle,
                         modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp).semantics { heading() }
                     )

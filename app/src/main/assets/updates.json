@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.2.0",
+    "code": 32,
+    "date": "2026-12-28",
+    "en": [
+      "Everyone gets a face. Pick one of 24 characters, or use a photo.",
+      "A page for each person: what they gave you, what you spent, debts and full history.",
+      "Cash, BaridiMob and CCP are separate now, and you can move money between them.",
+      "Add your own accounts, and pick one for income, expenses, goals and repeating entries.",
+      "Do the math on the amount: 1200 + 350 works right on the keypad."
+    ],
+    "ar": [
+      "لكل شخص وجه الآن. اختر من 24 شخصية، أو استخدم صورة.",
+      "صفحة لكل شخص: ما أعطاك، وما صرفته، والديون، والسجل الكامل.",
+      "النقد وبريدي موب والحساب البريدي منفصلة الآن، ويمكنك نقل المال بينها.",
+      "أضف حساباتك الخاصة، واختر حسابًا للدخل والمصاريف والأهداف والإدخالات المتكررة.",
+      "احسب مباشرة في المبلغ: اكتب 1200 + 350 على لوحة الأرقام."
+    ]
+  },
+  {
     "version": "1.1.0",
     "code": 31,
     "date": "2026-12-27",

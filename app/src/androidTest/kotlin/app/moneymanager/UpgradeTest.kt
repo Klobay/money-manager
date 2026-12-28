@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.moneymanager.data.AppDatabase
-import app.moneymanager.data.Migration1To2
+import app.moneymanager.data.Migrations
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -33,9 +33,10 @@ class UpgradeTest {
             db.execSQL("INSERT INTO people (id, name, archived) VALUES ('p1', 'Yacine', 0)")
             db.version = 1
         }
-        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(Migration1To2).build()
+        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations).build()
         runBlocking {
             assertEquals(listOf("Yacine"), upgraded.people().all().map { it.name })
+            assertEquals(listOf<String?>(null), upgraded.people().all().map { it.avatar })
             assertEquals(0, upgraded.recurring().all().size)
         }
         upgraded.close()

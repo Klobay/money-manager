@@ -30,15 +30,21 @@ data class Books(
     val goals: List<Goal> = emptyList(),
     val people: List<PersonEntity> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
-    val recurring: List<Recurring> = emptyList()
+    val recurring: List<Recurring> = emptyList(),
+    val accounts: List<Account> = DefaultCatalog.accounts
 ) {
     val summaries: Map<String, AllocationSummary> = AllocationEngine.summarizeAll(allocations, transactions)
     val peopleById: Map<String, PersonEntity> = people.associateBy { it.id }
     val categoriesById: Map<String, CategoryEntity> = categories.associateBy { it.id }
     val allocationsById: Map<String, Allocation> = allocations.associateBy { it.id }
+    val accountsById: Map<String, Account> = accounts.associateBy { it.id }
+    val openAccounts: List<Account> = accounts.filter { !it.archived }
+    val balances: Map<String, CurrencyTotals> = Accounts.balances(accounts, allocations, transactions, summaries)
+
+    fun account(id: String?): Account? = accountsById[Accounts.resolve(id, accountsById.keys)]
 }
 
-class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
+class FinanceRepository(private val db: AppDatabase, private val faces: FaceStore, scope: CoroutineScope) {
     private val allocationDao = db.allocations()
     private val txDao = db.transactions()
     private val peopleDao = db.people()
@@ -58,16 +64,28 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
         recurringDao.observeAll().map { l -> l.map { it.toDomain() } }
     ) { b, g, r -> Triple(b, g, r) }
 
-    val books: SharedFlow<Books> = combine(records, plans, peopleDao.observeAll(), dir.observeAllCategories()) { (a, t, d), (b, g, r), p, c ->
-        Books(a, t, d, b, g, p, c, r)
+    val books: SharedFlow<Books> = combine(records, plans, peopleDao.observeAll(), dir.observeAllCategories(), dir.observeAccounts()) { (a, t, d), (b, g, r), p, c, acc ->
+        Books(a, t, d, b, g, p, c, r, acc.map { it.toDomain() })
     }.flowOn(Dispatchers.Default).shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     suspend fun ensureDefaults() {
         db.withTransaction {
             if (dir.categoryCount() == 0) dir.insertCategories(DefaultCatalog.categories.mapIndexed { i, c -> c.toEntity(i) })
-            if (dir.accountCount() == 0) dir.insertAccounts(DefaultCatalog.accounts.mapIndexed { i, a -> AccountEntity(a.id, a.name, a.type, i) })
+            tidyDirectory()
         }
     }
+
+    private suspend fun tidyDirectory() {
+        val stored = dir.accounts().map { it.toDomain() }
+        val accounts = Accounts.upgrade(stored, dir.usedAccounts().toSet())
+        if (accounts != stored) dir.insertAccounts(accounts.mapIndexed { i, a -> a.toEntity(i) })
+        val people = peopleDao.all()
+        val used = people.mapNotNullTo(ArrayList()) { it.avatar }
+        val changed = people.filter { it.avatar == null }.map { p -> p.copy(avatar = Faces.guess(p.name, p.label, used).also { used += it }) }
+        if (changed.isNotEmpty()) dir.insertPeople(changed)
+    }
+
+    private suspend fun newFace(name: String, label: String?) = Faces.guess(name, label, peopleDao.all().mapNotNull { it.avatar })
 
     suspend fun addTransaction(tx: Transaction): SaveResult =
         if (txDao.insert(tx.toEntity()) == -1L) SaveResult.Duplicate else SaveResult.Saved
@@ -90,16 +108,16 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             people = people.associate { it.id to it.name }, categories = cats.associate { it.id to it.name },
             accounts = accs.associate { it.id to it.name }, notes = dir.notes().associate { it.scope to it.text },
             budgets = dir.budgets().map { it.toDomain() }, rates = dir.rates().map { it.toDomain() },
-            personRecords = people.map { Person(it.id, it.name, it.phone, it.label, it.notes, it.archived) },
+            personRecords = people.map { Person(it.id, it.name, it.phone, it.label, it.notes, it.archived, it.avatar, faces.encode(it.avatar)) },
             categoryRecords = cats.map { Category(it.id, it.name, it.kind, it.icon, it.colorHex, it.archived) },
-            accountRecords = accs.map { Account(it.id, it.name, it.type) },
+            accountRecords = accs.map { it.toDomain() },
             recurring = recurringDao.all().map { it.toDomain() }
         )
     }
 
     suspend fun snapshotBooks() = Books(
         dir.allocations().map { it.toDomain() }, txDao.all().map { it.toDomain() }, dir.debts().map { it.toDomain() }, dir.liveBudgets().map { it.toDomain() },
-        dir.goals().map { it.toDomain() }, peopleDao.all().filter { !it.archived }, dir.categories(), recurringDao.all().map { it.toDomain() }
+        dir.goals().map { it.toDomain() }, peopleDao.all().filter { !it.archived }, dir.categories(), recurringDao.all().map { it.toDomain() }, dir.accounts().map { it.toDomain() }
     )
 
     suspend fun hasUserData(): Boolean = dir.hasUserData()
@@ -122,9 +140,9 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             val peopleRecords = d.personRecords.ifEmpty { d.people.map { (id, name) -> Person(id, name) } }
             val catRecords = d.categoryRecords.ifEmpty { d.categories.map { (id, name) -> Category(id, name, "EXPENSE", "category", "#64748B") } }
             val accRecords = d.accountRecords.ifEmpty { d.accounts.map { (id, name) -> Account(id, name, "OTHER") } }
-            dir.insertPeople(peopleRecords.map { PersonEntity(it.id, it.name, it.phone, it.label, it.notes, it.archived) })
+            dir.insertPeople(peopleRecords.map { PersonEntity(it.id, it.name, it.phone, it.label, it.notes, it.archived, faces.restore(it.avatar, it.photo)) })
             dir.insertCategories(catRecords.mapIndexed { i, c -> c.toEntity(i) })
-            dir.insertAccounts(accRecords.mapIndexed { i, a -> AccountEntity(a.id, a.name, a.type, i) })
+            dir.insertAccounts(accRecords.mapIndexed { i, a -> a.toEntity(i) })
             dir.insertAllocations(d.allocations.map { it.toEntity() })
             dir.insertDebts(d.debts.map { it.toEntity() })
             dir.insertGoals(d.goals.map { it.toEntity() })
@@ -133,7 +151,9 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
             dir.insertNotes(d.notes.map { (k, v) -> NoteEntity(k, v) })
             dir.insertTransactions(d.transactions.map { it.toEntity() })
             recurringDao.save(d.recurring.map { it.toEntity() })
+            tidyDirectory()
         }
+        faces.keepOnly(peopleDao.all().mapNotNull { it.avatar })
     }
 
     suspend fun personIdForName(name: String): String? {
@@ -141,7 +161,7 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
         if (clean.isEmpty()) return null
         return db.withTransaction {
             peopleDao.findByName(clean)?.id ?: UUID.randomUUID().toString().also {
-                peopleDao.insert(PersonEntity(it, clean))
+                peopleDao.insert(PersonEntity(it, clean, avatar = newFace(clean, null)))
             }
         }
     }
@@ -253,7 +273,18 @@ class FinanceRepository(private val db: AppDatabase, scope: CoroutineScope) {
         posted
     }
 
-    suspend fun savePerson(p: PersonEntity) = dir.insertPeople(listOf(p))
+    suspend fun savePerson(p: PersonEntity) {
+        dir.insertPeople(listOf(if (p.avatar == null) p.copy(avatar = newFace(p.name, p.label)) else p))
+        faces.keepOnly(peopleDao.all().mapNotNull { it.avatar })
+    }
+
+    suspend fun storePhoto(uri: android.net.Uri): String? = faces.store(uri)
+
+    suspend fun saveAccount(a: Account) {
+        val stored = dir.accounts()
+        val at = stored.firstOrNull { it.id == a.id }?.sortOrder ?: ((stored.maxOfOrNull { it.sortOrder } ?: -1) + 1)
+        dir.insertAccounts(listOf(a.toEntity(at)))
+    }
 
     suspend fun deletePerson(id: String) = db.withTransaction {
         allocationDao.clearPerson(id)

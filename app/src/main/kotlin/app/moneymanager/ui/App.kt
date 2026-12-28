@@ -144,7 +144,10 @@ private fun Navigation(vm: AppViewModel, prefs: Prefs, activity: MainActivity, c
         composable("budgets") { BudgetsScreen(vm, prefs, back) }
         composable("goals") { GoalsScreen(vm, prefs, back) }
         composable("debts") { DebtsScreen(vm, prefs, back) }
-        composable("people") { PeopleScreen(vm, back) }
+        composable("people") { PeopleScreen(vm, open, back) }
+        composable("person/{id}") { entry -> PersonScreen(vm, entry.arguments?.getString("id").orEmpty(), open, back) }
+        composable("accounts") { AccountsScreen(vm, prefs, open, back) }
+        composable("account/{id}") { entry -> AccountScreen(vm, entry.arguments?.getString("id").orEmpty(), open, back) }
         composable("reports") { ReportsScreen(vm, back) }
         composable("finished") { FinishedScreen(vm, open, back) }
         composable("categories") { CategoriesScreen(vm, back) }

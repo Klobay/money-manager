@@ -88,6 +88,8 @@ class ShotsTest {
         repo.saveRecurring(Recurring(id(), TxType.EXPENSE, money(2500), "DZD", "Gym", "cat-health", RepeatEvery.MONTHLY, today.plusDays(12), today.plusDays(12)))
         val goal = Goal(id(), "Laptop", money(120000), "DZD", today.plusMonths(8))
         repo.saveGoal(goal)
+        repo.addTransaction(Transaction(id(), TxType.TRANSFER, money(120000), "DZD", now.minusDays(2).plusMinutes(5), accountId = "acc-cash", toAccountId = "acc-ccp"))
+        repo.addTransaction(Transaction(id(), TxType.TRANSFER, money(26000), "DZD", now.minusDays(1).minusHours(2), accountId = "acc-ccp", toAccountId = "acc-baridimob"))
         repo.addTransaction(Transaction(id(), TxType.GOAL_CONTRIBUTION, money(45000), "DZD", now.minusDays(12), goalId = goal.id))
     }
 
@@ -124,6 +126,18 @@ class ShotsTest {
         rule.waitForIdle()
 
         tapLabel("More")
+        open("People")
+        shot("people")
+        tapText("Yacine")
+        shot("person")
+        rule.onNodeWithTag("face").performClick()
+        shot("faces")
+        back()
+        back()
+        back()
+        open("Accounts")
+        shot("accounts")
+        back()
         open("Goals")
         rule.waitForIdle()
         tapText("Laptop")

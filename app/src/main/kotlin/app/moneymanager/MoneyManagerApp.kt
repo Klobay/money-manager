@@ -3,8 +3,9 @@ package app.moneymanager
 import android.app.Application
 import androidx.room.Room
 import app.moneymanager.data.AppDatabase
+import app.moneymanager.data.FaceStore
 import app.moneymanager.data.FinanceRepository
-import app.moneymanager.data.Migration1To2
+import app.moneymanager.data.Migrations
 import app.moneymanager.data.Prefs
 import app.moneymanager.data.SettingsStore
 import app.moneymanager.lock.AppLock
@@ -46,8 +47,8 @@ class MoneyManagerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val db = Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").addMigrations(Migration1To2).build()
-        repository = FinanceRepository(db, scope)
+        val db = Room.databaseBuilder(this, AppDatabase::class.java, "money-manager.db").addMigrations(*Migrations).build()
+        repository = FinanceRepository(db, FaceStore(this), scope)
         settings = SettingsStore(this)
         notices = Notices(this, settings)
         lock = AppLock(settings)

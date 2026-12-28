@@ -16,7 +16,8 @@ data class Recurring(
     val every: RepeatEvery,
     val start: LocalDate,
     val next: LocalDate,
-    val paused: Boolean = false
+    val paused: Boolean = false,
+    val accountId: String? = null
 ) {
     init {
         require(amount.signum() > 0) { "Repeating amount must be positive" }
@@ -62,6 +63,6 @@ object RecurringEngine {
         if (posted.isEmpty()) rule else rule.copy(next = firstOnOrAfter(rule.start, rule.every, posted.last().plusDays(1)))
 
     fun entry(rule: Recurring, date: LocalDate) = Transaction(
-        "repeat-${rule.id}-$date", rule.type, rule.amount, rule.currency, date.atStartOfDay(), rule.description, rule.categoryId
+        "repeat-${rule.id}-$date", rule.type, rule.amount, rule.currency, date.atStartOfDay(), rule.description, rule.categoryId, accountId = rule.accountId
     )
 }

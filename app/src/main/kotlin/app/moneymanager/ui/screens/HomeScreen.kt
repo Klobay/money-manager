@@ -18,6 +18,7 @@ import app.moneymanager.R
 import app.moneymanager.domain.CurrencyTotals
 import app.moneymanager.data.Books
 import app.moneymanager.data.Prefs
+import app.moneymanager.domain.Accounts
 import app.moneymanager.domain.AllocationStatus
 import app.moneymanager.domain.Transaction
 import app.moneymanager.domain.TxType
@@ -50,7 +51,12 @@ fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll:
             }
         }
     ) {
-        item(key = "balance", contentType = "balance") { BalanceCard(vm, prefs, home) }
+        item(key = "balance", contentType = "balance") {
+            Column {
+                BalanceCard(vm, prefs, home)
+                books?.takeIf { it.openAccounts.size > 1 && home?.empty == false }?.let { AccountStrip(it, prefs.homeCurrency, open) }
+            }
+        }
         if (home == null) return@Page
         if (home.empty) item(key = "empty") { EmptyNote("Nothing here yet", "Tap + to add your first one.") }
         if (home.allocations.isNotEmpty()) {
@@ -63,7 +69,7 @@ fun HomeScreen(vm: AppViewModel, prefs: Prefs, open: (String) -> Unit, onSeeAll:
                     Box(Modifier.height(32.dp).tap(onClick = onSeeAll), contentAlignment = Alignment.Center) { Text("See All", color = colors.accent) }
                 }
             }
-            transactionRows("recent", home.recent, books) { t -> overlays.show { EntrySheet(vm, prefs, modeFor(t.type), edit = t) } }
+            transactionRows("recent", home.recent, books) { t -> overlays.show { EditSheet(vm, prefs, t) } }
         }
     }
 }
@@ -110,7 +116,7 @@ private fun MonthFigure(label: String, value: String, tint: Color, modifier: Mod
     }
 }
 
-fun LazyListScope.allocationRows(items: List<AllocationView>, open: (String) -> Unit) {
+fun LazyListScope.allocationRows(items: List<AllocationView>, open: (String) -> Unit, showPerson: Boolean = true) {
     itemsIndexed(items, key = { _, a -> "alloc-${a.allocation.id}" }, contentType = { _, _ -> "allocation" }) { i, a ->
         val total = a.summary.totalFunded
         val left = a.summary.remaining
@@ -118,13 +124,13 @@ fun LazyListScope.allocationRows(items: List<AllocationView>, open: (String) -> 
         val over = left.signum() < 0
         ListRow(
             a.allocation.title, Modifier.animateItem().clip(groupShape(i == 0, i == items.lastIndex)).background(colors.group),
-            subtitle = a.personName?.let { "From $it" }, value = shortMoney(left, a.allocation.currency),
+            subtitle = if (showPerson) a.personName?.let { "From $it" } else dayLabel(a.allocation.receivedAt.toLocalDate()), value = shortMoney(left, a.allocation.currency),
             valueColor = if (over) colors.negative else colors.ink, valueStyle = Type.bodyStrong, titleStyle = Type.bodyStrong,
-            divider = i > 0, chevron = true, minHeight = 68.dp, translateTitle = false,
+            divider = i > 0, dividerInset = 76.dp, chevron = true, minHeight = 70.dp, translateTitle = false,
             leading = {
-                Ring(if (a.allocation.status == AllocationStatus.ACTIVE) fraction else 0f, hueFor(a.personName ?: a.allocation.id), 44.dp, 4.dp) {
-                    RawText(initial(a.personName ?: a.allocation.title), style = Type.bodyStrong)
-                }
+                val shown = if (a.allocation.status == AllocationStatus.ACTIVE) fraction else 0f
+                if (a.person != null && showPerson) FaceRing(a.person.name, a.person.avatar, shown)
+                else Ring(shown, hueFor(a.personName ?: a.allocation.id), 48.dp, 3.5.dp) { RawText(initial(a.allocation.title), style = Type.bodyStrong) }
             }
         ) { open("allocation/${a.allocation.id}") }
     }
@@ -136,31 +142,36 @@ fun modeFor(type: TxType): EntryMode = when (type) {
     else -> EntryMode.EXPENSE
 }
 
-val EditableTypes = setOf(TxType.INCOME, TxType.EXPENSE, TxType.ALLOCATION_FUNDING)
+val EditableTypes = setOf(TxType.INCOME, TxType.EXPENSE, TxType.ALLOCATION_FUNDING, TxType.TRANSFER)
 
 private val MovedTypes = setOf(TxType.GOAL_CONTRIBUTION, TxType.GOAL_WITHDRAWAL, TxType.ALLOCATION_TRANSFER_IN, TxType.ALLOCATION_TRANSFER_OUT, TxType.TRANSFER)
 
-fun LazyListScope.transactionRows(prefix: String, items: List<Transaction>, books: Books?, showOwner: Boolean = true, offset: Int = 0, onEdit: (Transaction) -> Unit) {
+fun LazyListScope.transactionRows(prefix: String, items: List<Transaction>, books: Books?, showOwner: Boolean = true, offset: Int = 0, account: String? = null, onEdit: (Transaction) -> Unit) {
     itemsIndexed(items, key = { _, t -> "$prefix-${t.id}" }, contentType = { _, _ -> "transaction" }) { i, t ->
         val category = t.categoryId?.let { books?.categoriesById?.get(it) }
         val allocation = t.allocationId?.let { books?.allocationsById?.get(it) }
         val out = t.type.isOutflowForDisplay
         val moved = t.type in MovedTypes
         val plain = t.type == TxType.EXPENSE || t.type == TxType.INCOME
-        val title = t.description.ifBlank { if (plain && category != null) category.name else typeLabel(t.type) }
+        val transfer = t.type == TxType.TRANSFER
+        val incoming = account != null && books?.account(t.toAccountId)?.id == account
+        val place = if (account == null && plain && allocation == null) books?.account(t.accountId)?.takeIf { it.id != Accounts.DEFAULT } else null
+        val title = if (transfer && t.description.isBlank()) "Moved" else t.description.ifBlank { if (plain && category != null) category.name else typeLabel(t.type) }
         val owner = allocation?.takeIf { showOwner && !it.kind.personalMoney }?.personId?.let { books?.peopleById?.get(it)?.name }
         ListRow(
             title, Modifier.animateItem().clip(groupShape(i + offset == 0, i == items.lastIndex)).background(colors.group),
             subtitle = when {
                 owner != null -> "$owner's money"
+                transfer -> moveLine(books, t)
+                place != null -> accountName(place)
                 !plain && t.description.isNotBlank() -> typeLabel(t.type)
                 else -> null
             },
-            value = if (moved) shortMoney(t.amount, t.currency) else signedMoney(t.amount, out, t.currency), valueColor = if (moved) colors.ink else if (out) colors.negative else colors.positive,
+            value = if (transfer && account != null) signedMoney(t.amount, !incoming, t.currency) else if (moved) shortMoney(t.amount, t.currency) else signedMoney(t.amount, out, t.currency), valueColor = if (moved) colors.ink else if (out) colors.negative else colors.positive,
             divider = i + offset > 0, translateTitle = t.description.isBlank() || t.description in StarterLabels,
             leading = {
                 GlyphCircle(
-                    if (category != null) categoryIcon(category.icon) else if (out) R.drawable.ic_arrow_up_outline else R.drawable.ic_arrow_down_outline,
+                    if (transfer) R.drawable.ic_swap_horizontal else if (category != null) categoryIcon(category.icon) else if (out) R.drawable.ic_arrow_up_outline else R.drawable.ic_arrow_down_outline,
                     category?.tint ?: Color(0xFF7C7C84)
                 )
             },

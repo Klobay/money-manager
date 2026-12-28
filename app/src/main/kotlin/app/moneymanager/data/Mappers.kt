@@ -66,8 +66,12 @@ fun app.moneymanager.domain.Category.toEntity(order: Int) = CategoryEntity(id, n
 
 fun RecurringEntity.toDomain() = app.moneymanager.domain.Recurring(
     id, app.moneymanager.domain.TxType.valueOf(type), BigDecimal(amount), currency, description, categoryId,
-    app.moneymanager.domain.RepeatEvery.valueOf(every), java.time.LocalDate.parse(start), java.time.LocalDate.parse(next), paused
+    app.moneymanager.domain.RepeatEvery.valueOf(every), java.time.LocalDate.parse(start), java.time.LocalDate.parse(next), paused, accountId
 )
 
 fun app.moneymanager.domain.Recurring.toEntity() =
-    RecurringEntity(id, type.name, amount.toPlainString(), currency, description, categoryId, every.name, start.toString(), next.toString(), paused)
+    RecurringEntity(id, type.name, amount.toPlainString(), currency, description, categoryId, every.name, start.toString(), next.toString(), paused, accountId)
+
+fun AccountEntity.toDomain() = app.moneymanager.domain.Account(id, name, type, archived)
+
+fun app.moneymanager.domain.Account.toEntity(order: Int) = AccountEntity(id, name, type, order, archived)

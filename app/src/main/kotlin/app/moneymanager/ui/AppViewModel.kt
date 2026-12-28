@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AllocationView(val allocation: Allocation, val summary: AllocationSummary, val personName: String?)
+class AllocationView(val allocation: Allocation, val summary: AllocationSummary, val person: PersonEntity?) {
+    val personName: String? get() = person?.name
+}
 
 class HomeState(
     val available: CurrencyTotals,
@@ -47,7 +49,9 @@ data class ActivityFilter(val month: YearMonth? = null, val personId: String? = 
 
 class ActivityState(val days: List<DaySummary>, val hasAny: Boolean)
 
-class DebtView(val debt: Debt, val summary: DebtSummary, val personName: String?, val repayments: List<Transaction>)
+class DebtView(val debt: Debt, val summary: DebtSummary, val person: PersonEntity?, val repayments: List<Transaction>) {
+    val personName: String? get() = person?.name
+}
 
 class BudgetView(val budget: Budget, val progress: BudgetProgress, val category: CategoryEntity?)
 
@@ -104,7 +108,7 @@ class AppViewModel(val app: MoneyManagerApp) : ViewModel() {
     val filter = MutableStateFlow(ActivityFilter())
 
     val activity: StateFlow<ActivityState?> = combine(repo.books, search, filter) { b, q, f -> Triple(b, q, f) }.mapLatest { (b, q, f) ->
-        val lookup = Lookup(b.peopleById.mapValues { it.value.name }, b.categoriesById.mapValues { it.value.name })
+        val lookup = Lookup(b.peopleById.mapValues { it.value.name }, b.categoriesById.mapValues { it.value.name }, b.accountsById.mapValues { it.value.name })
         val range = f.month?.let { DateRange(it.atDay(1), it.atEndOfMonth()) }
         val found = if (q.isBlank() && !f.on) b.transactions
         else TxQuery.apply(b.transactions, TxFilter(range, categoryIds = setOfNotNull(f.categoryId), personIds = setOfNotNull(f.personId), search = q), lookup)
@@ -127,7 +131,7 @@ class AppViewModel(val app: MoneyManagerApp) : ViewModel() {
         val today = LocalDate.now()
         b.debts.map { d ->
             val txs = byDebt[d.id].orEmpty()
-            DebtView(d, DebtEngine.summarize(d, txs, today), d.personId?.let { b.peopleById[it]?.name }, DebtEngine.repayments(d, txs))
+            DebtView(d, DebtEngine.summarize(d, txs, today), d.personId?.let(b.peopleById::get), DebtEngine.repayments(d, txs))
         }
     }.keep()
 
@@ -162,7 +166,7 @@ class AppViewModel(val app: MoneyManagerApp) : ViewModel() {
     }.keep()
 
     private fun views(b: Books, keep: (Allocation) -> Boolean) = b.allocations.filter(keep).map { a ->
-        AllocationView(a, b.summaries.getValue(a.id), a.personId?.let { b.peopleById[it]?.name })
+        AllocationView(a, b.summaries.getValue(a.id), a.personId?.let(b.peopleById::get))
     }
 
     private fun ranges(span: Span, today: LocalDate): List<DateRange> = (span.count - 1 downTo 0).map { back ->
@@ -182,6 +186,19 @@ class AppViewModel(val app: MoneyManagerApp) : ViewModel() {
         val clean = description.trim()
         b.transactions.firstOrNull { it.categoryId != null && it.description.equals(clean, true) && b.categoriesById[it.categoryId]?.kind == kind }?.let { return it.categoryId }
         return b.categories.firstOrNull { it.kind == kind && !it.archived && it.name.equals(clean, true) }?.id
+    }
+
+    fun lastAccount(type: TxType): String {
+        val b = books.value ?: return Accounts.DEFAULT
+        val last = b.transactions.firstOrNull { it.type == type && it.allocationId == null && !it.id.startsWith("repeat-") }?.accountId
+        return b.account(last)?.takeIf { !it.archived }?.id ?: Accounts.DEFAULT
+    }
+
+    fun saveAccount(a: Account) = viewModelScope.launch { repo.saveAccount(a) }
+
+    fun setPhoto(p: PersonEntity, uri: android.net.Uri, onFail: () -> Unit) = viewModelScope.launch {
+        val avatar = repo.storePhoto(uri)
+        if (avatar == null) onFail() else repo.savePerson(p.copy(avatar = avatar))
     }
 
     fun add(tx: Transaction, onSaved: () -> Unit) = viewModelScope.launch {
